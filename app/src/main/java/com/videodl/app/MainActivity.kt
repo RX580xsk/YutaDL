@@ -1,0 +1,830 @@
+package com.videodl.app
+
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentValues
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.net.Uri
+import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.View
+import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
+import android.webkit.MimeTypeMap
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.RadioGroup
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnLayout
+import androidx.lifecycle.lifecycleScope
+import com.yausername.ffmpeg.FFmpeg
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLRequest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+class MainActivity : AppCompatActivity() {
+
+    private data class HItem(val name: String, val uri: String, val mime: String)
+
+    private lateinit var content: BackdropFrame
+    private lateinit var aurora: AuroraDrawable
+    private val glassCards = mutableListOf<GlassSurface>()
+    private lateinit var nav: GlassNavBar
+    private lateinit var scene: BackdropFrame
+    private lateinit var lens: GlassLens
+    private lateinit var preview: PreviewController
+    private var tabW = 0
+    private lateinit var tabs: List<ViewGroup>
+    private lateinit var pages: List<View>
+
+    private lateinit var urlInput: EditText
+    private lateinit var btn: Button
+    private lateinit var progress: ProgressBar
+    private lateinit var status: TextView
+    private lateinit var historyList: LinearLayout
+    private lateinit var historyEmpty: TextView
+    private lateinit var versionText: TextView
+    private lateinit var updateBtn: Button
+    private lateinit var settingsStatus: TextView
+
+    private val prefs by lazy { getSharedPreferences("videodl", MODE_PRIVATE) }
+    private var historyItems: List<HItem> = emptyList()
+    private var current = 0
+    private var ready = false
+    private var downloading = false
+
+    private val accent = Color.parseColor("#8FD3DC")
+    private val tabOff = Color.parseColor("#C5CDCF")
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        setContentView(R.layout.activity_main)
+
+        content = findViewById(R.id.content)
+        aurora = AuroraDrawable(this)
+        content.background = aurora
+        collectGlass(content)
+        glassCards.forEach { it.host = content; it.backdrop = aurora }
+        content.onBackgroundChanged = { glassCards.forEach { it.invalidate() } }
+        nav = findViewById(R.id.nav)
+        scene = findViewById(R.id.scene)
+        lens = findViewById(R.id.lens)
+        pages = listOf(
+            findViewById(R.id.pageHome), findViewById(R.id.pageHistory),
+            findViewById(R.id.pageFormat), findViewById(R.id.pageSettings)
+        )
+        tabs = listOf(R.id.tab0, R.id.tab1, R.id.tab2, R.id.tab3).map { findViewById<ViewGroup>(it) }
+
+        urlInput = findViewById(R.id.urlInput)
+        btn = findViewById(R.id.downloadBtn)
+        progress = findViewById(R.id.progress)
+        status = findViewById(R.id.status)
+        status.setOnClickListener { showDetails() }
+        historyList = findViewById(R.id.historyList)
+        historyEmpty = findViewById(R.id.historyEmpty)
+        versionText = findViewById(R.id.versionText)
+        updateBtn = findViewById(R.id.updateBtn)
+        settingsStatus = findViewById(R.id.settingsStatus)
+
+        onBackPressedDispatcher.addCallback(this, tutorialBack)
+        setupInsets()
+        setupNav()
+        setupHome()
+        preview = PreviewController(this, urlInput) { extractUrl(it) }
+        setupHistory()
+        setupFormat()
+        updateBtn.setOnClickListener { updateEngine(true) }
+        findViewById<View>(R.id.contactTelegram).apply {
+            pressFeedback(this)
+            setOnClickListener {
+                performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                // abre direto no app do Telegram; se não tiver, cai no link web
+                openLink("tg://resolve?domain=RX580xsk", "https://t.me/RX580xsk")
+            }
+        }
+        findViewById<View>(R.id.contactGithub).apply {
+            pressFeedback(this)
+            setOnClickListener {
+                performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                openLink("https://github.com/RX580xsk")
+            }
+        }
+
+        findViewById<View>(R.id.replayTutorial).apply {
+            pressFeedback(this)
+            setOnClickListener {
+                performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                showTutorial()
+            }
+        }
+
+        handleShare(intent)
+        initEngine()
+        if (!prefs.getBoolean("tutorialDone", false)) showTutorial()
+    }
+
+    // ---------- tutorial de primeira abertura ----------
+
+    private var tutorial: TutorialOverlay? = null
+    private val tutorialBack = object : androidx.activity.OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() { tutorial?.back() }
+    }
+
+    private fun showTutorial() {
+        if (tutorial != null) return
+        // fecha o teclado e tira o foco do campo de link
+        currentFocus?.let {
+            it.clearFocus()
+            (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                .hideSoftInputFromWindow(it.windowToken, 0)
+        }
+        val steps = listOf(
+            TutorialStep(R.drawable.ic_step_download, getString(R.string.tut_welcome_title),
+                getString(R.string.tut_welcome_body), 0),
+            TutorialStep(R.drawable.ic_step_share, getString(R.string.tut_share_title),
+                getString(R.string.tut_share_body), 0),
+            TutorialStep(R.drawable.ic_video, getString(R.string.tut_format_title),
+                getString(R.string.tut_format_body), 2),
+            TutorialStep(R.drawable.ic_history, getString(R.string.tut_history_title),
+                getString(R.string.tut_history_body), 1),
+            TutorialStep(R.drawable.ic_settings, getString(R.string.tut_update_title),
+                getString(R.string.tut_update_body), 3)
+        )
+        val overlay = TutorialOverlay(this, steps,
+            onStepShown = { tab -> select(tab, true) },
+            onFinished = {
+                tutorial = null
+                tutorialBack.isEnabled = false
+                prefs.edit().putBoolean("tutorialDone", true).apply()
+                select(0, true)
+            })
+        tutorial = overlay
+        tutorialBack.isEnabled = true
+        findViewById<ViewGroup>(R.id.root).addView(
+            overlay, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        )
+        overlay.show()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleShare(intent)
+        select(0, true)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        nav.refreshPowerState()
+        aurora.start() // reavalia economia de bateria / animações desligadas
+        glassCards.forEach { it.refreshPowerState() }
+    }
+
+    override fun onDestroy() {
+        aurora.release()
+        super.onDestroy()
+    }
+
+    // ---------- janela / barra de vidro ----------
+
+    private fun setupInsets() {
+        val root = findViewById<View>(R.id.root)
+        val lp = nav.layoutParams as FrameLayout.LayoutParams
+        val baseBottom = lp.bottomMargin
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val b = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            content.setPadding(b.left, b.top, b.right, 0)
+            lp.bottomMargin = baseBottom + b.bottom
+            nav.layoutParams = lp
+            syncLens()
+            insets
+        }
+    }
+
+    private fun setupNav() {
+        nav.backdrop = content
+        lens.backdrop = scene
+        content.onContentChanged = { nav.invalidate() }
+        scene.onContentChanged = { lens.onBackdropChanged() }
+        tabs.forEachIndexed { i, t -> t.setOnClickListener { select(i, true) } }
+        nav.doOnLayout {
+            val pad = dp(6)
+            tabW = (nav.width - 2 * pad) / 4
+            lens.setRest(tabW.toFloat(), (nav.height - 2 * pad).toFloat(), dp(32))
+            syncLens()
+            select(current, false)
+        }
+    }
+
+    /** A lente é maior que a barra (sobra 32dp em volta) para poder "saltar" para fora dela. */
+    private fun syncLens() {
+        if (tabW == 0) return
+        val ext = dp(32)
+        val navLp = nav.layoutParams as FrameLayout.LayoutParams
+        val lp = lens.layoutParams as FrameLayout.LayoutParams
+        lp.gravity = Gravity.BOTTOM or Gravity.START
+        lp.width = tabW + 2 * ext
+        lp.height = nav.height + 2 * ext
+        lp.marginStart = navLp.marginStart + dp(6) - ext
+        lp.bottomMargin = navLp.bottomMargin - ext
+        lens.layoutParams = lp
+    }
+
+    /** Acha todos os cards de vidro da tela para ligá-los ao fundo animado. */
+    private fun collectGlass(v: View) {
+        when (v) {
+            is GlassCard -> glassCards += v.glass
+            is GlassRadioGroup -> glassCards += v.glass
+        }
+        if (v is ViewGroup) for (i in 0 until v.childCount) collectGlass(v.getChildAt(i))
+    }
+
+    private fun select(i: Int, animate: Boolean) {
+        val prev = current
+        current = i
+        val moved = animate && prev != i
+        aurora.setTab(i, moved)
+
+        tabs.forEachIndexed { idx, t ->
+            val color = if (idx == i) accent else tabOff
+            (t.getChildAt(0) as ImageView).imageTintList = ColorStateList.valueOf(color)
+            (t.getChildAt(1) as TextView).setTextColor(color)
+        }
+
+        val targetX = (i * tabW).toFloat()
+        if (moved) {
+            lens.animateTo(targetX)
+            nav.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        } else {
+            lens.snapTo(targetX)
+        }
+
+        pages.forEachIndexed { idx, p ->
+            if (idx == i) {
+                p.visibility = View.VISIBLE
+                if (moved) {
+                    p.alpha = 0f
+                    p.animate().alpha(1f).setDuration(180).start()
+                } else p.alpha = 1f
+            } else {
+                p.animate().cancel()
+                p.visibility = View.GONE
+            }
+        }
+
+        if (i == 1) refreshHistory()
+        if (i == 3) refreshVersion()
+    }
+
+    // ---------- início ----------
+
+    private fun setupHome() {
+        btn.isEnabled = false
+        status.setText(R.string.status_starting)
+        btn.setOnClickListener {
+            val url = extractUrl(urlInput.text.toString())
+            if (url.isBlank()) {
+                status.setText(R.string.status_invalid_link)
+            } else download(url)
+        }
+    }
+
+    private fun handleShare(i: Intent?) {
+        if (i?.action == Intent.ACTION_SEND) {
+            i.getStringExtra(Intent.EXTRA_TEXT)?.let { urlInput.setText(extractUrl(it)) }
+        }
+    }
+
+    private fun extractUrl(text: String): String =
+        Regex("https?://\\S+").find(text)?.value ?: text.trim()
+
+    private fun initEngine() {
+        lifecycleScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                try {
+                    YoutubeDL.getInstance().init(applicationContext)
+                    FFmpeg.getInstance().init(applicationContext)
+                    true
+                } catch (e: Exception) {
+                    status.post { status.text = getString(R.string.status_init_error, e.message) }
+                    false
+                }
+            }
+            ready = ok
+            btn.isEnabled = ok && !downloading
+            if (ok) {
+                val last = prefs.getLong("lastUpdate", 0L)
+                val switchChannel = prefs.getString("ch", "") != "nightly"
+                if (switchChannel) {
+                    // primeira vez nesta versão: pega o yt-dlp mais novo (nightly) antes de começar
+                    btn.isEnabled = false
+                    status.setText(R.string.status_updating_once)
+                    withContext(Dispatchers.IO) { updateNow() }
+                    btn.isEnabled = !downloading
+                }
+                preview.engineReady()
+                status.setText(R.string.status_ready)
+                if (!switchChannel && System.currentTimeMillis() - last > 24L * 60 * 60 * 1000) {
+                    // espera um pouco: não disputa rede nem o yt-dlp com a primeira prévia
+                    lifecycleScope.launch {
+                        delay(10_000)
+                        updateEngine(false)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun download(url: String) {
+        if (!ready || downloading) return
+        downloading = true
+        btn.isEnabled = false
+        progress.progress = 0
+        status.setText(R.string.status_downloading)
+        val fmt = prefs.getInt("fmt", 0)
+
+        lifecycleScope.launch {
+            val msg = withContext(Dispatchers.IO) {
+                synchronized(detail) { detail.setLength(0) }
+                try {
+                    val dir = File(cacheDir, "dl").apply { deleteRecursively(); mkdirs() }
+                    var done = false
+
+                    // link direto de imagem (.jpg, .png, .webp, .gif)
+                    if (isImageUrl(url)) {
+                        setStatus(getString(R.string.status_downloading_image))
+                        val raw = url.substringBefore('?').substringAfterLast('/')
+                        val fname = raw.replace(Regex("[^\\p{L}\\p{N}._-]"), "").ifBlank { "image.jpg" }
+                        downloadDirect(url, File(dir, fname))
+                        done = true
+                    }
+                    // TikTok: pergunta ao tikwm se é um post de fotos (a prévia já consultou,
+                    // então normalmente vem do cache). Se for, nem chama o yt-dlp.
+                    if (!done && isTiktok(url)) {
+                        val peek = TikwmClient.fetch(url, retryFailed = false)
+                        if (peek != null && peek.images.isNotEmpty()) {
+                            setStatus(getString(if (fmt == 2) R.string.status_downloading_audio else R.string.status_downloading_photos))
+                            done = downloadTiktokFallback(url, fmt, dir)
+                            if (!done) { dir.deleteRecursively(); dir.mkdirs() }
+                        }
+                    }
+
+                    if (!done) try {
+                        runSmart(url, fmt, dir)
+                    } catch (first: Exception) {
+                        note("yt-dlp (1st attempt): ${first.message}")
+                        try {
+                            note("yt-dlp version: ${YoutubeDL.getInstance().version(applicationContext)}")
+                        } catch (e: Exception) { /* ignora */ }
+                        var ok = false
+                        // 0) posts de imagem não têm mp4/m4a: tenta de novo sem restringir o formato
+                        val fm = first.message.orEmpty()
+                        if (fm.contains("Requested format", true) || fm.contains("No video formats", true)) {
+                            try {
+                                dir.deleteRecursively(); dir.mkdirs()
+                                runSmart(url, fmt, dir, anyFormat = true)
+                                ok = true
+                            } catch (e: Exception) {
+                                note("yt-dlp (any format): ${e.message}")
+                            }
+                        }
+                        // 1) atualiza o yt-dlp (no máximo 1x a cada 30 min) e tenta de novo
+                        if (!ok && System.currentTimeMillis() - prefs.getLong("lastHeal", 0L) > 30L * 60 * 1000) {
+                            prefs.edit().putLong("lastHeal", System.currentTimeMillis()).apply()
+                            setStatus(getString(R.string.status_failed_updating))
+                            val upErr = updateNow()
+                            if (upErr == null) {
+                                prefs.edit().remove("ytClient").apply()
+                                try {
+                                    dir.deleteRecursively(); dir.mkdirs()
+                                    runSmart(url, fmt, dir)
+                                    ok = true
+                                } catch (e: Exception) {
+                                    note("yt-dlp (after update): ${e.message}")
+                                }
+                            } else {
+                                note("Failed to update yt-dlp: $upErr")
+                            }
+                        } else if (!ok) {
+                            note("yt-dlp update skipped (done less than 30 min ago).")
+                        }
+                        // 2) TikTok: caminho alternativo
+                        if (!ok && isTiktok(url)) {
+                            setStatus(getString(R.string.status_trying_alt))
+                            dir.deleteRecursively(); dir.mkdirs()
+                            ok = downloadTiktokFallback(url, fmt, dir)
+                        }
+                        if (!ok) throw first
+                    }
+                    val all = dir.listFiles()?.filter { it.isFile } ?: emptyList()
+                    fun mimeOf(f: File) = MimeTypeMap.getSingleton()
+                        .getMimeTypeFromExtension(f.extension.lowercase()) ?: "video/mp4"
+                    // vídeo/áudio: salva só o mais novo (como antes); sem vídeo: salva todas as fotos
+                    val media = all.filter { mimeOf(it).startsWith("video/") || mimeOf(it).startsWith("audio/") }
+                    val toSave = if (media.isNotEmpty()) listOf(media.maxByOrNull { it.lastModified() }!!)
+                    else all.filter { mimeOf(it).startsWith("image/") }.sortedBy { it.name }
+                    if (toSave.isEmpty()) throw Exception("file not found")
+                    toSave.forEach { f ->
+                        val m = mimeOf(f)
+                        val uri = saveToDownloads(f, m)
+                        addHistory(f.name, uri.toString(), m)
+                    }
+                    if (toSave.size == 1) getString(R.string.saved_one, toSave[0].name)
+                    else resources.getQuantityString(R.plurals.saved_photos, toSave.size, toSave.size)
+                } catch (e: Exception) {
+                    val hasDetail = synchronized(detail) { detail.isNotEmpty() }
+                    friendly(e) + if (hasDetail) "\n" + getString(R.string.details_hint) else ""
+                }
+            }
+            status.text = msg
+            downloading = false
+            btn.isEnabled = ready
+        }
+    }
+
+    // ---------- detalhes do erro (toque no texto de status) ----------
+
+    private val detail = StringBuilder()
+
+    private fun note(text: String) {
+        synchronized(detail) { detail.append(text.take(600)).append("\n\n") }
+    }
+
+    private fun showDetails() {
+        val text = synchronized(detail) { detail.toString().trim() }
+        if (text.isEmpty()) return
+        AlertDialog.Builder(this)
+            .setTitle(R.string.details_title)
+            .setMessage(text)
+            .setPositiveButton(R.string.details_copy) { _, _ ->
+                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("error", text))
+                Toast.makeText(this, R.string.copied, Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(R.string.details_close, null)
+            .show()
+    }
+
+    private fun isImageUrl(url: String): Boolean =
+        Regex("\\.(jpe?g|png|webp|gif)(\\?.*)?$", RegexOption.IGNORE_CASE).containsMatchIn(url.trim())
+
+    private fun isTiktok(url: String): Boolean =
+        url.contains("tiktok", ignoreCase = true) || Regex("/video/\\d{15,}").containsMatchIn(url)
+
+    private fun setStatus(text: String) {
+        status.post {
+            status.text = text
+            progress.progress = 0
+        }
+    }
+
+    private fun isYoutube(url: String): Boolean =
+        Regex("(youtube\\.com|youtu\\.be|youtube-nocookie\\.com)", RegexOption.IGNORE_CASE).containsMatchIn(url)
+
+    /**
+     * O YouTube hoje exige um interpretador de JavaScript (deno/quickjs) que o yt-dlp do Android
+     * não traz; sem ele o cliente padrão vem sem formatos e dá 403. O cliente "android_vr" não
+     * precisa de JS, então é o primeiro da fila; se falhar, cai no cliente padrão.
+     */
+    private fun runSmart(url: String, fmt: Int, dir: File, anyFormat: Boolean = false) {
+        if (!isYoutube(url)) { runYtdlp(url, fmt, dir, anyFormat); return }
+        // ordem inicial: com QuickJS o cliente padrão é o melhor; sem ele, android_vr (não precisa de JS)
+        val order = if (quickJsPath() != null) listOf<String?>(null, "android_vr")
+                    else listOf<String?>("android_vr", null)
+        // aprendizado: o último cliente que funcionou (válido por 12 h) vai na frente
+        val savedAt = prefs.getLong("ytClientAt", 0L)
+        val saved = prefs.getString("ytClient", null)
+        val fresh = saved != null && System.currentTimeMillis() - savedAt < 12L * 60 * 60 * 1000
+        val first: String? = if (fresh) (if (saved == "default") null else saved) else order[0]
+        val clients = listOf(first) + order.filter { it != first }
+        var lastErr: Exception? = null
+        for (client in clients) {
+            try {
+                dir.deleteRecursively(); dir.mkdirs()
+                runYtdlp(url, fmt, dir, anyFormat, client)
+                prefs.edit().putString("ytClient", client ?: "default")
+                    .putLong("ytClientAt", System.currentTimeMillis()).apply()
+                return
+            } catch (e: Exception) {
+                note("YouTube (${client ?: "default client"}): ${e.message}")
+                lastErr = e
+            }
+        }
+        throw lastErr!!
+    }
+
+    /** Se existir um `qjs` (QuickJS) empacotado como libqjs.so, o yt-dlp passa a usá-lo. */
+    private fun quickJsPath(): String? =
+        File(applicationInfo.nativeLibraryDir, "libqjs.so").takeIf { it.exists() }?.absolutePath
+
+    private fun runYtdlp(url: String, fmt: Int, dir: File, anyFormat: Boolean = false, ytClient: String? = null) {
+        val req = YoutubeDLRequest(url).apply {
+            if (ytClient != null) addOption("--extractor-args", "youtube:player_client=$ytClient")
+            if (isYoutube(url)) quickJsPath()?.let { addOption("--js-runtimes", "quickjs:$it") }
+            addOption("-o", dir.absolutePath + "/%(title).80s.%(ext)s")
+            addOption("--no-mtime")
+            addOption("--no-playlist")
+            if (!anyFormat) when (fmt) {
+                1 -> {
+                    addOption("-f", "bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720][ext=mp4]/b[height<=720]/b")
+                    addOption("--merge-output-format", "mp4")
+                }
+                2 -> {
+                    addOption("-x")
+                    addOption("--audio-format", "mp3")
+                    addOption("--audio-quality", "0")
+                }
+                else -> {
+                    addOption("-f", "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/b")
+                    addOption("--merge-output-format", "mp4")
+                }
+            }
+        }
+        var last = -1
+        YoutubeDL.getInstance().execute(req, "dl") { p, _, _ ->
+            val v = p.toInt().coerceIn(0, 100)
+            if (v != last) {
+                last = v
+                progress.post { progress.progress = v }
+            }
+        }
+    }
+
+    /** Plano B do TikTok: pega o link direto do vídeo (sem marca d'água) e baixa. */
+    private fun downloadTiktokFallback(url: String, fmt: Int, dir: File): Boolean {
+        // o TikwmClient já espaça os pedidos (limite de ~1/s) e guarda o motivo da falha
+        var info = TikwmClient.fetch(url)
+        var tries = 1
+        while (info == null && tries < 3) {
+            info = TikwmClient.fetch(url)
+            tries++
+        }
+        if (info == null) {
+            note("TikTok fallback: no response after $tries attempts (${TikwmClient.lastError ?: "unknown reason"}).")
+            return false
+        }
+        // post de fotos: baixa todas as imagens (no modo MP3 segue para o áudio)
+        if (fmt != 2 && info.images.isNotEmpty()) {
+            val base = info.title.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().take(40).ifBlank { "tiktok" }
+            var count = 0
+            info.images.forEachIndexed { i, img ->
+                val ext = Regex("\\.(jpe?g|png|webp|heic)", RegexOption.IGNORE_CASE)
+                    .find(img.substringBefore('?'))?.groupValues?.get(1)?.lowercase() ?: "jpg"
+                try {
+                    downloadDirect(img, File(dir, "$base-${i + 1}.$ext"))
+                    count++
+                } catch (e: Exception) {
+                    note("Photo ${i + 1}: ${e.message}")
+                }
+            }
+            return count > 0
+        }
+        val src = when (fmt) {
+            2 -> info.music
+            1 -> info.video ?: info.videoHd
+            else -> info.videoHd ?: info.video
+        }
+        if (src == null) {
+            note("TikTok fallback: the response had no video/audio link.")
+            return false
+        }
+        val ext = if (fmt == 2) "mp3" else "mp4"
+        val name = info.title.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().take(60).ifBlank { "tiktok" }
+        val dest = File(dir, "$name.$ext")
+        return try {
+            downloadDirect(src, dest)
+            val okSize = dest.length() > 0
+            if (!okSize) note("TikTok fallback: downloaded file is empty.")
+            okSize
+        } catch (e: Exception) {
+            note("TikTok fallback (download): ${e.message}")
+            false
+        }
+    }
+
+    private fun downloadDirect(src: String, dest: File) {
+        val c = URL(src).openConnection() as HttpURLConnection
+        c.connectTimeout = 10000
+        c.readTimeout = 20000
+        c.instanceFollowRedirects = true
+        c.setRequestProperty(
+            "User-Agent",
+            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
+        )
+        val total = c.contentLengthLong
+        c.inputStream.use { input ->
+            dest.outputStream().use { out ->
+                val buf = ByteArray(64 * 1024)
+                var sum = 0L
+                var last = -1
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    sum += n
+                    if (total > 0) {
+                        val p = (sum * 100 / total).toInt()
+                        if (p != last) {
+                            last = p
+                            progress.post { progress.progress = p }
+                        }
+                    }
+                }
+            }
+        }
+        c.disconnect()
+    }
+
+    private fun friendly(e: Exception): String {
+        val m = e.message.orEmpty()
+        return when {
+            m.contains("Unable to extract", true) ->
+                getString(R.string.err_unable_extract)
+            m.contains("private", true) || m.contains("log in", true) || m.contains("login", true) ->
+                getString(R.string.err_private)
+            m.contains("Unsupported URL", true) -> getString(R.string.err_unsupported)
+            m.contains("403", true) || m.contains("JavaScript runtime", true) ->
+                getString(R.string.err_youtube_blocked)
+            m.contains("resolve host", true) || m.contains("timed out", true) || m.contains("Network", true) ->
+                getString(R.string.err_no_connection)
+            else -> getString(R.string.err_generic, m.lineSequence().firstOrNull().orEmpty().take(200))
+        }
+    }
+
+    private fun saveToDownloads(file: File, mime: String): Uri {
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, file.name)
+            put(MediaStore.Downloads.MIME_TYPE, mime)
+            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+        }
+        val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: throw Exception("could not save to Downloads")
+        contentResolver.openOutputStream(uri)!!.use { out ->
+            file.inputStream().use { it.copyTo(out) }
+        }
+        file.delete()
+        return uri
+    }
+
+    // ---------- histórico ----------
+
+    private fun addHistory(name: String, uri: String, mime: String) {
+        val old = JSONArray(prefs.getString("history", "[]"))
+        val out = JSONArray()
+        out.put(JSONObject().put("n", name).put("u", uri).put("m", mime))
+        for (i in 0 until minOf(old.length(), 99)) out.put(old.get(i))
+        prefs.edit().putString("history", out.toString()).apply()
+    }
+
+    private fun openLink(url: String, fallback: String? = null) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: Exception) {
+            if (fallback != null) openLink(fallback)
+            else Toast.makeText(this, R.string.toast_cant_open_link, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // a linha "afunda" levemente enquanto o dedo está sobre ela
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun pressFeedback(v: View) {
+        v.setOnTouchListener { view, ev ->
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN ->
+                    view.animate().scaleX(0.97f).scaleY(0.97f).setDuration(90).start()
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL ->
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(160)
+                        .setInterpolator(OvershootInterpolator(2f)).start()
+            }
+            false
+        }
+    }
+
+    private fun setupHistory() {
+        // as linhas são criadas em refreshHistory(); o clique é ligado em cada uma
+    }
+
+    private fun openHistoryItem(item: HItem) {
+        try {
+            startActivity(
+                Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(Uri.parse(item.uri), item.mime)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            )
+        } catch (e: Exception) {
+            Toast.makeText(this, R.string.toast_cant_open_file, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun refreshHistory() {
+        historyItems = try {
+            val arr = JSONArray(prefs.getString("history", "[]"))
+            (0 until arr.length()).map {
+                val o = arr.getJSONObject(it)
+                HItem(o.getString("n"), o.getString("u"), o.optString("m", "video/mp4"))
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+        historyList.removeAllViews()
+        val tv = android.util.TypedValue()
+        theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
+        val inflater = android.view.LayoutInflater.from(this)
+        historyItems.forEach { item ->
+            val row = inflater.inflate(android.R.layout.simple_list_item_1, historyList, false) as TextView
+            row.text = item.name
+            if (tv.resourceId != 0) row.setBackgroundResource(tv.resourceId)
+            (row.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin = dp(4)
+            row.setOnClickListener { openHistoryItem(item) }
+            historyList.addView(row)
+        }
+        historyEmpty.visibility = if (historyItems.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    // ---------- formato ----------
+
+    private fun setupFormat() {
+        val rg = findViewById<RadioGroup>(R.id.formatGroup)
+        rg.check(
+            when (prefs.getInt("fmt", 0)) {
+                1 -> R.id.fmt720
+                2 -> R.id.fmtMp3
+                else -> R.id.fmtBest
+            }
+        )
+        rg.setOnCheckedChangeListener { _, id ->
+            val v = when (id) {
+                R.id.fmt720 -> 1
+                R.id.fmtMp3 -> 2
+                else -> 0
+            }
+            prefs.edit().putInt("fmt", v).apply()
+        }
+    }
+
+    // ---------- ajustes ----------
+
+    private fun refreshVersion() {
+        lifecycleScope.launch {
+            val v = withContext(Dispatchers.IO) {
+                try { YoutubeDL.getInstance().version(applicationContext) } catch (e: Exception) { null }
+            }
+            versionText.text = getString(R.string.ytdlp_version, v ?: "—")
+        }
+    }
+
+    /** Atualiza o yt-dlp (canal nightly, que recebe as correções dos sites primeiro). Bloqueante. */
+    private fun updateNow(): String? = try {
+        YoutubeDL.getInstance().updateYoutubeDL(applicationContext, YoutubeDL.UpdateChannel.NIGHTLY)
+        prefs.edit().putLong("lastUpdate", System.currentTimeMillis()).putString("ch", "nightly").apply()
+        null
+    } catch (e: Exception) {
+        e.message ?: "unknown error"
+    }
+
+    private fun updateEngine(manual: Boolean) {
+        if (!ready) return
+        if (manual) {
+            settingsStatus.setText(R.string.settings_updating)
+            updateBtn.isEnabled = false
+        }
+        lifecycleScope.launch {
+            val err = withContext(Dispatchers.IO) { updateNow() }
+            if (manual) {
+                settingsStatus.text = if (err == null) getString(R.string.settings_updated) else getString(R.string.settings_update_failed, err)
+                updateBtn.isEnabled = true
+            }
+            if (current == 3) refreshVersion()
+        }
+    }
+}

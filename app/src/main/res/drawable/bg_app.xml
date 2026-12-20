@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fundo "Aurora": base azul-petróleo quase preta + brilhos suaves de cor.
+     Os brilhos dão profundidade para o vidro da barra desfocar e refratar. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- base -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:type="linear" android:angle="270"
+                android:startColor="#0C1B24" android:endColor="#04070A" />
+        </shape>
+    </item>
+
+    <!-- brilho verde-água (topo esquerdo) -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:type="radial"
+                android:centerX="0.14" android:centerY="0.10"
+                android:gradientRadius="95%"
+                android:startColor="#7A2FE0CB" android:endColor="#002FE0CB" />
+        </shape>
+    </item>
+
+    <!-- brilho violeta (direita, meio) -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:type="radial"
+                android:centerX="0.96" android:centerY="0.42"
+                android:gradientRadius="80%"
+                android:startColor="#8C9D6BFF" android:endColor="#009D6BFF" />
+        </shape>
+    </item>
+
+    <!-- brilho azul (embaixo, esquerda) -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:type="radial"
+                android:centerX="0.08" android:centerY="0.86"
+                android:gradientRadius="85%"
+                android:startColor="#853D8BFF" android:endColor="#003D8BFF" />
+        </shape>
+    </item>
+
+    <!-- toque rosado (embaixo, direita) -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:type="radial"
+                android:centerX="0.92" android:centerY="0.94"
+                android:gradientRadius="60%"
+                android:startColor="#6EFF5FAE" android:endColor="#00FF5FAE" />
+        </shape>
+    </item>
+</layer-list>

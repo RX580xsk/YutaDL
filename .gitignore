@@ -1,0 +1,22 @@
+# Gradle / build
+.gradle/
+build/
+.externalNativeBuild/
+.cxx/
+captures/
+*.log
+
+# IDE
+.idea/
+*.iml
+local.properties
+.DS_Store
+
+# Assinatura: NUNCA subir para o GitHub
+keystore.properties
+*.jks
+*.keystore
+
+# APKs gerados (os APKs vão em Releases, não no código)
+*.apk
+*.aab

@@ -1,0 +1,5 @@
+<resources>
+    <color name="accent">#8FD3DC</color>
+    <color name="card">#B3121C24</color>
+    <color name="card_stroke">#33485A</color>
+</resources>
