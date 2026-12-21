@@ -14,7 +14,7 @@
     <string name="nav_history">Histórico</string>
     <string name="nav_format">Formato</string>
     <string name="nav_settings">Ajustes</string>
-    <string name="history_hint">Toque num item para abrir.</string>
+    <string name="history_hint">Toque para abrir. Segure para selecionar e apagar.</string>
     <string name="history_empty">Nenhum download ainda.</string>
     <string name="format_hint">Vale para os próximos downloads.</string>
     <string name="fmt_best">Vídeo MP4 (melhor qualidade)</string>
@@ -76,4 +76,49 @@
         <item quantity="one">Salvo em Download: %1$d foto</item>
         <item quantity="other">Salvo em Download: %1$d fotos</item>
     </plurals>
+    <string name="player_watch">Assistir vídeo</string>
+    <string name="player_preview">Prévia do vídeo</string>
+    <string name="player_loading">Carregando vídeo…</string>
+    <string name="player_error">Não foi possível reproduzir este vídeo.</string>
+    <!-- delete / selection -->
+    <string name="history_hint_select">Toque nos itens para selecioná-los.</string>
+    <string name="cd_select_all">Selecionar tudo</string>
+    <string name="cd_delete">Apagar</string>
+    <string name="cd_cancel_selection">Cancelar seleção</string>
+    <string name="btn_delete">Apagar</string>
+    <string name="btn_cancel">Cancelar</string>
+    <string name="del_sel_message">Isso também apaga os arquivos baixados do celular, inclusive da galeria. Não dá para desfazer.</string>
+    <string name="del_all_title">Apagar todos os downloads?</string>
+    <string name="del_all_row_title">Apagar todos os downloads</string>
+    <string name="del_all_row_sub">Limpa o histórico e apaga os arquivos do celular.</string>
+    <string name="del_none">Não há downloads para apagar.</string>
+    <string name="del_done">Apagado.</string>
+    <plurals name="selected_count">
+        <item quantity="one">%1$d selecionado</item>
+        <item quantity="other">%1$d selecionados</item>
+    </plurals>
+    <plurals name="del_sel_title">
+        <item quantity="one">Apagar %1$d item?</item>
+        <item quantity="other">Apagar %1$d itens?</item>
+    </plurals>
+    <plurals name="del_all_message">
+        <item quantity="one">Isso limpa o histórico e TAMBÉM apaga o %1$d arquivo listado nele do celular, inclusive da galeria. Não dá para desfazer.</item>
+        <item quantity="other">Isso limpa o histórico e TAMBÉM apaga os %1$d arquivos listados nele do celular, inclusive da galeria. Não dá para desfazer.</item>
+    </plurals>
+    <plurals name="del_partial">
+        <item quantity="one">%1$d arquivo não pôde ser apagado e continua no histórico.</item>
+        <item quantity="other">%1$d arquivos não puderam ser apagados e continuam no histórico.</item>
+    </plurals>
+    <string name="btn_app_update">Procurar atualização do app</string>
+    <string name="app_version">Versão do app: %1$s</string>
+    <string name="app_checking">Verificando…</string>
+    <string name="app_up_to_date">Você já está na versão mais recente.</string>
+    <string name="app_check_failed">Não deu pra verificar. Tente mais tarde.</string>
+    <string name="app_new_title">Versão %1$s disponível</string>
+    <string name="app_new_body">Sua versão é a %1$s. Atualizar agora? Download de %2$d MB.</string>
+    <string name="app_now">Atualizar</string>
+    <string name="app_later">Depois</string>
+    <string name="app_downloading">Baixando… %1$d%%</string>
+    <string name="app_download_failed">Falha no download. Tente de novo.</string>
+    <string name="app_allow_install">Permita que o YutaDL instale apps, volte e toque em atualizar de novo.</string>
 </resources>

@@ -77,4 +77,48 @@
         <item quantity="many">Guardadas en Descargas: %1$d fotos</item>
         <item quantity="other">Guardadas en Descargas: %1$d fotos</item>
     </plurals>
+    <string name="player_watch">Ver vídeo</string>
+    <string name="player_preview">Vista previa del vídeo</string>
+    <string name="player_loading">Cargando vídeo…</string>
+    <string name="player_error">No se pudo reproducir este vídeo.</string>
+    <string name="btn_app_update">Buscar actualización de la app</string>
+    <string name="app_version">Versión de la app: %1$s</string>
+    <string name="app_checking">Comprobando…</string>
+    <string name="app_up_to_date">Ya tienes la última versión.</string>
+    <string name="app_check_failed">No se pudo comprobar. Inténtalo más tarde.</string>
+    <string name="app_new_title">Versión %1$s disponible</string>
+    <string name="app_new_body">Tu versión es la %1$s. ¿Actualizar ahora? Descarga de %2$d MB.</string>
+    <string name="app_now">Actualizar</string>
+    <string name="app_later">Más tarde</string>
+    <string name="app_downloading">Descargando… %1$d%%</string>
+    <string name="app_download_failed">Falló la descarga. Inténtalo de nuevo.</string>
+    <string name="app_allow_install">Permite que YutaDL instale apps, vuelve y toca actualizar otra vez.</string>
+    <string name="btn_cancel">Cancelar</string>
+    <string name="btn_delete">Eliminar</string>
+    <string name="cd_cancel_selection">Cancelar selección</string>
+    <string name="cd_delete">Eliminar</string>
+    <string name="cd_select_all">Seleccionar todo</string>
+    <string name="del_all_row_sub">Borra el historial y elimina los archivos del teléfono.</string>
+    <string name="del_all_row_title">Eliminar todas las descargas</string>
+    <string name="del_all_title">¿Eliminar todas las descargas?</string>
+    <string name="del_done">Eliminado.</string>
+    <string name="del_none">No hay descargas para eliminar.</string>
+    <string name="del_sel_message">Esto también elimina del teléfono los archivos descargados, incluida la galería. No se puede deshacer.</string>
+    <string name="history_hint_select">Toca los elementos para seleccionarlos.</string>
+    <plurals name="selected_count">
+        <item quantity="one">%1$d seleccionado</item>
+        <item quantity="other">%1$d seleccionados</item>
+    </plurals>
+    <plurals name="del_sel_title">
+        <item quantity="one">¿Eliminar %1$d elemento?</item>
+        <item quantity="other">¿Eliminar %1$d elementos?</item>
+    </plurals>
+    <plurals name="del_all_message">
+        <item quantity="one">Esto borra el historial y TAMBIÉN elimina del teléfono el %1$d archivo de la lista, incluida la galería. No se puede deshacer.</item>
+        <item quantity="other">Esto borra el historial y TAMBIÉN elimina del teléfono los %1$d archivos de la lista, incluida la galería. No se puede deshacer.</item>
+    </plurals>
+    <plurals name="del_partial">
+        <item quantity="one">No se pudo eliminar %1$d archivo y se mantuvo en el historial.</item>
+        <item quantity="other">No se pudieron eliminar %1$d archivos y se mantuvieron en el historial.</item>
+    </plurals>
 </resources>

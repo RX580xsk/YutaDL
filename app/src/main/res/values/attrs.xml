@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Raio dos cantos do vidro (GlassCard / GlassRadioGroup). Padrão: 24dp. -->
+    <declare-styleable name="GlassCard">
+        <attr name="glassCornerRadius" format="dimension" />
+    </declare-styleable>
+</resources>

@@ -2,6 +2,17 @@ package com.videodl.app
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.RectF
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.media.MediaPlayer
+import android.os.Build
+import android.view.Gravity
 import android.graphics.Outline
 import android.os.Handler
 import android.os.Looper
@@ -45,7 +56,8 @@ import java.net.URLEncoder
 class PreviewController(
     private val activity: AppCompatActivity,
     private val input: EditText,
-    private val extractUrl: (String) -> String
+    private val extractUrl: (String) -> String,
+    private val onPlay: (String) -> Unit
 ) {
     private class Result(val title: String, val meta: String, val duration: String, val bmp: Bitmap?)
 
@@ -63,10 +75,74 @@ class PreviewController(
     private var ready = false
     private var job: Job? = null
     private var lastUrl = ""
+    private var inlineVideo: android.widget.VideoView? = null
+    private var inlineJob: Job? = null
+    private var inlineFolder: java.io.File? = null
+    private var playbackGeneration = 0
     private var currentBitmap: Bitmap? = null
     @Volatile private var shownBitmap = false
 
+    // fundo desfocado atrás da capa (preenche as laterais de vídeos verticais)
+    private val backdrop = ImageView(activity).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        setColorFilter(0x66000000, PorterDuff.Mode.SRC_OVER)
+        if (Build.VERSION.SDK_INT >= 31) {
+            setRenderEffect(RenderEffect.createBlurEffect(18f, 18f, Shader.TileMode.CLAMP))
+        }
+    }
+
+    // botão de play em vidro
+    private val playButton = ImageView(activity).apply {
+        val pad = (16 * density).toInt()
+        setPadding(pad + (2 * density).toInt(), pad, pad - (2 * density).toInt(), pad)
+        setImageResource(R.drawable.ic_player_play)
+        setBackgroundResource(R.drawable.bg_player_glass)
+        contentDescription = activity.getString(R.string.player_watch)
+        visibility = View.GONE
+    }
+
+    // linha fina de progresso no pé da prévia enquanto o vídeo toca
+    private val progressFill = View(activity).apply {
+        setBackgroundColor(0xFF8FD3DC.toInt())
+        pivotX = 0f
+        scaleX = 0f
+    }
+    private val progressHolder = FrameLayout(activity).apply {
+        setBackgroundColor(0x40FFFFFF)
+        visibility = View.GONE
+        addView(progressFill, FrameLayout.LayoutParams(-1, -1))
+    }
+    private val progressTick = object : Runnable {
+        override fun run() {
+            val v = inlineVideo ?: return
+            val d = v.duration
+            if (d > 0) progressFill.scaleX = (v.currentPosition.toFloat() / d).coerceIn(0f, 1f)
+            if (v.isPlaying) handler.postDelayed(this, 200)
+        }
+    }
+
     init {
+        val size = (60 * density).toInt()
+        image.scaleType = ImageView.ScaleType.FIT_CENTER   // capa inteira, sem ampliar/cortar
+        image.setBackgroundColor(Color.TRANSPARENT)
+        frame.addView(backdrop, 0, FrameLayout.LayoutParams(-1, -1))
+        frame.addView(playButton, FrameLayout.LayoutParams(size, size, Gravity.CENTER))
+        frame.addView(progressHolder, FrameLayout.LayoutParams(-1, (3 * density).toInt(), Gravity.BOTTOM))
+        frame.setOnClickListener {
+            if (lastUrl.startsWith("http")) {
+                val video = inlineVideo
+                if (video == null) {
+                    if (playButton.visibility == View.VISIBLE) playInline(lastUrl)
+                } else if (video.isPlaying) {
+                    video.pause()
+                    playButton.visibility = View.VISIBLE
+                } else {
+                    video.start()
+                    playButton.visibility = View.GONE
+                    handler.post(progressTick)
+                }
+            }
+        }
         val radius = 16f * density
         frame.clipToOutline = true
         frame.outlineProvider = object : ViewOutlineProvider() {
@@ -97,13 +173,18 @@ class PreviewController(
 
     private fun load(url: String) {
         if (!url.startsWith("http")) {
+            stopInline()
             job?.cancel()
             lastUrl = ""
             box.visibility = View.GONE
             return
         }
         if (url == lastUrl) return
+        stopInline()
         lastUrl = url
+        currentBitmap = null
+        shownBitmap = false
+        image.setImageDrawable(null)
         fetch(url)
     }
 
@@ -146,9 +227,13 @@ class PreviewController(
     // ---------- interface ----------
 
     private fun showLoading() {
+        playButton.visibility = View.GONE
         box.visibility = View.VISIBLE
         frame.visibility = View.VISIBLE
         image.setImageDrawable(null)
+        image.alpha = 1f
+        backdrop.setImageDrawable(null)
+        progressHolder.visibility = View.GONE
         currentBitmap = null
         shownBitmap = false
         badge.visibility = View.GONE
@@ -159,6 +244,7 @@ class PreviewController(
     }
 
     private fun show(r: Result) {
+        playButton.visibility = View.VISIBLE
         box.visibility = View.VISIBLE
         titleView.text = r.title
         metaView.text = r.meta
@@ -171,7 +257,6 @@ class PreviewController(
             loading.visibility = View.GONE
             frame.visibility = View.VISIBLE
             if (bmp !== currentBitmap) {
-                image.setImageBitmap(bmp)
                 currentBitmap = bmp
                 // altura acompanha o formato da imagem (vídeo vertical aparece inteiro)
                 val fw = if (frame.width > 0) frame.width
@@ -179,13 +264,133 @@ class PreviewController(
                 val h = (fw.toFloat() * bmp.height / bmp.width)
                     .coerceIn(120f * density, 320f * density).toInt()
                 setFrameHeight(h)
+                // fundo: cópia minúscula da capa, esticada e desfocada
+                val tw = 64
+                val th = (tw * bmp.height / bmp.width).coerceAtLeast(2)
+                backdrop.setImageBitmap(Bitmap.createScaledBitmap(bmp, tw, th, true))
+                // capa nítida, inteira e centralizada; cantos redondos se houver faixas nas laterais
+                val shownW = minOf(fw.toFloat(), h.toFloat() * bmp.width / bmp.height)
+                val letterboxed = shownW < fw - 2 * density
+                image.setImageBitmap(
+                    if (letterboxed) roundCorners(bmp, 14f * density * bmp.width / shownW) else bmp
+                )
             }
             shownBitmap = true
         } else if (currentBitmap == null) {
             loading.visibility = View.GONE
             image.setImageDrawable(null)
-            frame.visibility = View.GONE
+            frame.visibility = View.VISIBLE
         }
+    }
+
+    private fun stopInline() {
+        playbackGeneration++
+        inlineJob?.cancel()
+        inlineVideo?.let {
+            it.stopPlayback()
+            frame.removeView(it)
+        }
+        inlineVideo = null
+        handler.removeCallbacks(progressTick)
+        progressHolder.visibility = View.GONE
+        progressFill.scaleX = 0f
+        image.animate().cancel()
+        image.alpha = 1f
+        // A download in progress owns its temporary folder until it finishes.
+        inlineFolder?.let { folder ->
+            if (inlineJob?.isActive != true) folder.deleteRecursively()
+        }
+        inlineFolder = null
+        loading.visibility = View.GONE
+    }
+
+    private fun playInline(url: String) {
+        val generation = ++playbackGeneration
+        val folder = java.io.File(activity.cacheDir, "inline-" + java.util.UUID.randomUUID())
+        inlineFolder = folder
+        playButton.visibility = View.GONE
+        loading.visibility = View.VISIBLE
+        inlineJob = activity.lifecycleScope.launch {
+            // The downloader is blocking. Clean up even if the link changes while it runs.
+            val file = withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
+                runCatching {
+                    folder.mkdirs()
+                    val request = YoutubeDLRequest(url).apply {
+                        addOption("--no-playlist")
+                        addOption("-f", "b[height<=480][ext=mp4]/b[ext=mp4]/b")
+                        addOption("-o", java.io.File(folder, "preview.%(ext)s").absolutePath)
+                    }
+                    YoutubeDL.getInstance().execute(request, java.util.UUID.randomUUID().toString()) { _, _, _ -> }
+                    folder.listFiles()?.firstOrNull { it.isFile && !it.name.endsWith(".part") }
+                        ?: error("Preview unavailable")
+                }.getOrNull()
+            }
+            if (generation != playbackGeneration || file == null) {
+                folder.deleteRecursively()
+                if (generation == playbackGeneration) {
+                    loading.visibility = View.GONE
+                    playButton.visibility = View.VISIBLE
+                    android.widget.Toast.makeText(activity, R.string.player_error, android.widget.Toast.LENGTH_SHORT).show()
+                }
+                return@launch
+            }
+            val video = android.widget.VideoView(activity)
+            inlineVideo = video
+            frame.addView(video, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+            // Keep the small playback button and loading indicator above the video.
+            playButton.bringToFront()
+            loading.bringToFront()
+            badge.bringToFront()
+            progressHolder.bringToFront()
+            video.setOnTouchListener { _, event ->
+                if (event.action == android.view.MotionEvent.ACTION_UP) frame.performClick()
+                true
+            }
+            video.setOnPreparedListener { mp ->
+                loading.visibility = View.GONE
+                // a prévia assume a proporção real do vídeo (vertical, quadrado ou horizontal)
+                if (mp.videoWidth > 0 && mp.videoHeight > 0) {
+                    val fw = if (frame.width > 0) frame.width
+                    else activity.resources.displayMetrics.widthPixels - (84 * density).toInt()
+                    setFrameHeight(
+                        (fw.toFloat() * mp.videoHeight / mp.videoWidth)
+                            .coerceIn(120f * density, 320f * density).toInt()
+                    )
+                }
+                video.start()
+                progressHolder.visibility = View.VISIBLE
+                handler.post(progressTick)
+            }
+            // quando o primeiro quadro aparece, a capa some suavemente
+            video.setOnInfoListener { _, what, _ ->
+                if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
+                    image.animate().alpha(0f).setDuration(220).start()
+                }
+                false
+            }
+            video.setOnCompletionListener {
+                video.seekTo(0)
+                progressFill.scaleX = 0f
+                image.animate().alpha(1f).setDuration(160).start()
+                playButton.visibility = View.VISIBLE
+            }
+            video.setOnErrorListener { _, _, _ ->
+                stopInline()
+                playButton.visibility = View.VISIBLE
+                android.widget.Toast.makeText(activity, R.string.player_error, android.widget.Toast.LENGTH_SHORT).show()
+                true
+            }
+            video.setVideoPath(file.absolutePath)
+        }
+    }
+
+    private fun roundCorners(src: Bitmap, radius: Float): Bitmap {
+        val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = BitmapShader(src, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        }
+        Canvas(out).drawRoundRect(RectF(0f, 0f, src.width.toFloat(), src.height.toFloat()), radius, radius, paint)
+        return out
     }
 
     private fun setFrameHeight(h: Int) {

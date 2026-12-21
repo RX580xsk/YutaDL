@@ -19,7 +19,7 @@ App Android para baixar vídeos, áudios e fotos de **Instagram, TikTok, YouTube
 
 1. Abra a página de [**Releases**](../../releases/latest) e baixe o `YutaDL-vX.Y.apk` mais recente.
 2. Abra o arquivo no celular. Se o Android pedir, permita a instalação de apps pelo navegador ou gerenciador de arquivos.
-3. Pronto. É preciso Android 10 ou superior.
+3. Pronto. É preciso Android 10 ou superior. Depois disso, as novas versões podem ser instaladas de dentro do app.
 
 ## Como usar
 
@@ -33,7 +33,8 @@ Os arquivos são salvos na pasta **Download** do celular.
 
 - Download por compartilhamento ou colando o link
 - Formatos: **MP4 (melhor qualidade)**, **MP4 até 720p** (arquivo menor) e **só áudio (MP3)**
-- Histórico dos downloads
+- Histórico dos downloads com seleção múltipla e apagar, em interface de vidro
+- **Atualização dentro do app:** o YutaDL consulta as Releases do GitHub e se atualiza sozinho (**Ajustes > Procurar atualização do app**)
 - O motor de download (yt-dlp) se atualiza sozinho a cada 24 h. Se algum site parar de funcionar, dá para atualizar na mão em **Ajustes**
 - Tutorial rápido no primeiro uso
 - Interface com efeito de vidro, em português, inglês e espanhol

@@ -9,6 +9,9 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.IntentSenderRequest
+import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.view.Gravity
@@ -115,13 +118,25 @@ class MainActivity : AppCompatActivity() {
         settingsStatus = findViewById(R.id.settingsStatus)
 
         onBackPressedDispatcher.addCallback(this, tutorialBack)
+        onBackPressedDispatcher.addCallback(this, selectionBack)
         setupInsets()
         setupNav()
         setupHome()
-        preview = PreviewController(this, urlInput) { extractUrl(it) }
+        preview = PreviewController(this, urlInput, { extractUrl(it) }, { VideoPlayer(this).openPreview(it) })
         setupHistory()
         setupFormat()
         updateBtn.setOnClickListener { updateEngine(true) }
+        appUpdater = AppUpdater(
+            this, findViewById(R.id.appVersionText), findViewById(R.id.appUpdateBtn),
+            findViewById(R.id.appUpdateStatus)
+        )
+        findViewById<View>(R.id.deleteAllRow).apply {
+            pressFeedback(this)
+            setOnClickListener {
+                performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                confirmDeleteAll()
+            }
+        }
         findViewById<View>(R.id.contactTelegram).apply {
             pressFeedback(this)
             setOnClickListener {
@@ -149,11 +164,13 @@ class MainActivity : AppCompatActivity() {
         handleShare(intent)
         initEngine()
         if (!prefs.getBoolean("tutorialDone", false)) showTutorial()
+        else if (savedInstanceState == null) appUpdater.check(manual = false)
     }
 
     // ---------- tutorial de primeira abertura ----------
 
     private var tutorial: TutorialOverlay? = null
+    private lateinit var appUpdater: AppUpdater
     private val tutorialBack = object : androidx.activity.OnBackPressedCallback(false) {
         override fun handleOnBackPressed() { tutorial?.back() }
     }
@@ -270,6 +287,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun select(i: Int, animate: Boolean) {
+        if (selecting && i != 1) exitSelection()
         val prev = current
         current = i
         val moved = animate && prev != i
@@ -730,8 +748,167 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // seleção e exclusão -------------------------------------------------
+
+    private class RowRefs(val row: View, val dot: ImageView)
+
+    private val rowRefs = mutableMapOf<String, RowRefs>()
+    private var selecting = false
+    private val selected = linkedSetOf<String>()
+    private var pendingSystemDelete: Set<String> = emptySet()
+
+    // botão Voltar fecha a seleção em vez de sair do app
+    private val selectionBack = object : androidx.activity.OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() { exitSelection() }
+    }
+
+    // plano B (Android 11+): se o app não for dono de algum arquivo, o próprio sistema pede a confirmação
+    private val deleteRequest = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
+        val pending = pendingSystemDelete
+        pendingSystemDelete = emptySet()
+        if (res.resultCode == RESULT_OK) {
+            removeFromHistory(pending)
+            Toast.makeText(this, R.string.del_done, Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(
+                this, resources.getQuantityString(R.plurals.del_partial, pending.size, pending.size), Toast.LENGTH_LONG
+            ).show()
+        }
+        refreshHistory()
+    }
+
     private fun setupHistory() {
         // as linhas são criadas em refreshHistory(); o clique é ligado em cada uma
+        findViewById<View>(R.id.selCancel).setOnClickListener { exitSelection() }
+        findViewById<View>(R.id.selAll).setOnClickListener {
+            val all = historyItems.map { it.uri }
+            if (selected.containsAll(all)) exitSelection()
+            else {
+                selected.addAll(all)
+                updateSelectionUi()
+            }
+        }
+        findViewById<View>(R.id.selDelete).setOnClickListener { confirmDeleteSelected() }
+    }
+
+    private fun loadHistory(): List<HItem> = try {
+        val arr = JSONArray(prefs.getString("history", "[]"))
+        (0 until arr.length()).map {
+            val o = arr.getJSONObject(it)
+            HItem(o.getString("n"), o.getString("u"), o.optString("m", "video/mp4"))
+        }
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    private fun removeFromHistory(uris: Set<String>) {
+        if (uris.isEmpty()) return
+        val keep = JSONArray()
+        loadHistory().filter { it.uri !in uris }.forEach {
+            keep.put(JSONObject().put("n", it.name).put("u", it.uri).put("m", it.mime))
+        }
+        prefs.edit().putString("history", keep.toString()).apply()
+    }
+
+    private fun startSelection(first: HItem) {
+        selecting = true
+        selected.clear()
+        selected += first.uri
+        updateSelectionUi()
+    }
+
+    private fun toggleSelection(item: HItem) {
+        if (!selected.add(item.uri)) selected.remove(item.uri)
+        if (selected.isEmpty()) exitSelection() else updateSelectionUi()
+    }
+
+    private fun exitSelection() {
+        if (!selecting) return
+        selecting = false
+        selected.clear()
+        updateSelectionUi()
+    }
+
+    private fun updateSelectionUi() {
+        selectionBack.isEnabled = selecting
+        findViewById<View>(R.id.historyTitle).visibility = if (selecting) View.INVISIBLE else View.VISIBLE
+        findViewById<View>(R.id.historySelectBar).visibility = if (selecting) View.VISIBLE else View.GONE
+        findViewById<TextView>(R.id.historyHint).setText(if (selecting) R.string.history_hint_select else R.string.history_hint)
+        val n = selected.size
+        findViewById<TextView>(R.id.historySelCount).text = resources.getQuantityString(R.plurals.selected_count, n, n)
+        rowRefs.forEach { (uri, r) ->
+            val sel = uri in selected
+            r.row.setBackgroundResource(if (sel) R.drawable.bg_hist_selected else R.drawable.card_bg)
+            r.dot.visibility = if (selecting) View.VISIBLE else View.GONE
+            r.dot.setBackgroundResource(if (sel) R.drawable.bg_hist_dot_on else R.drawable.bg_hist_dot_off)
+            r.dot.setImageResource(if (sel) R.drawable.ic_hist_check else 0)
+        }
+    }
+
+    private fun confirmDeleteSelected() {
+        val items = historyItems.filter { it.uri in selected }
+        if (items.isEmpty()) return
+        showDeleteDialog(
+            resources.getQuantityString(R.plurals.del_sel_title, items.size, items.size),
+            getString(R.string.del_sel_message),
+            items
+        )
+    }
+
+    private fun confirmDeleteAll() {
+        val items = loadHistory()
+        if (items.isEmpty()) {
+            Toast.makeText(this, R.string.del_none, Toast.LENGTH_SHORT).show()
+            return
+        }
+        showDeleteDialog(
+            getString(R.string.del_all_title),
+            resources.getQuantityString(R.plurals.del_all_message, items.size, items.size),
+            items
+        )
+    }
+
+    /** Aviso antes de apagar: os arquivos também somem do celular (e da galeria). */
+    private fun showDeleteDialog(title: String, message: String, items: List<HItem>) {
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton(R.string.btn_delete) { _, _ -> deleteItems(items) }
+            .setNegativeButton(R.string.btn_cancel, null)
+            .show()
+        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)?.setTextColor(Color.parseColor("#FF8A80"))
+    }
+
+    private fun deleteItems(items: List<HItem>) {
+        lifecycleScope.launch {
+            val r = withContext(Dispatchers.IO) {
+                HistoryDeleter.delete(this@MainActivity, items.map { it.uri })
+            }
+            removeFromHistory(r.removed)
+            exitSelection()
+            refreshHistory()
+            if (r.failed.isEmpty()) {
+                Toast.makeText(this@MainActivity, R.string.del_done, Toast.LENGTH_SHORT).show()
+            } else {
+                askSystemToDelete(r.failed)
+            }
+        }
+    }
+
+    private fun askSystemToDelete(failed: List<String>) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                val pi = MediaStore.createDeleteRequest(contentResolver, failed.map { Uri.parse(it) })
+                pendingSystemDelete = failed.toSet()
+                deleteRequest.launch(IntentSenderRequest.Builder(pi.intentSender).build())
+                return
+            } catch (e: Exception) {
+                // cai no aviso abaixo
+            }
+        }
+        Toast.makeText(
+            this, resources.getQuantityString(R.plurals.del_partial, failed.size, failed.size), Toast.LENGTH_LONG
+        ).show()
     }
 
     private fun openHistoryItem(item: HItem) {
@@ -747,28 +924,88 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshHistory() {
-        historyItems = try {
-            val arr = JSONArray(prefs.getString("history", "[]"))
-            (0 until arr.length()).map {
-                val o = arr.getJSONObject(it)
-                HItem(o.getString("n"), o.getString("u"), o.optString("m", "video/mp4"))
-            }
-        } catch (e: Exception) {
-            emptyList()
-        }
+        historyItems = loadHistory()
+        selected.retainAll(historyItems.map { it.uri }.toSet())
+        if (selecting && selected.isEmpty()) selecting = false
         historyList.removeAllViews()
-        val tv = android.util.TypedValue()
-        theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
-        val inflater = android.view.LayoutInflater.from(this)
+        rowRefs.clear()
         historyItems.forEach { item ->
-            val row = inflater.inflate(android.R.layout.simple_list_item_1, historyList, false) as TextView
-            row.text = item.name
-            if (tv.resourceId != 0) row.setBackgroundResource(tv.resourceId)
-            (row.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin = dp(4)
-            row.setOnClickListener { openHistoryItem(item) }
-            historyList.addView(row)
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+                setBackgroundResource(R.drawable.card_bg)
+            }
+            val thumb = FrameLayout(this).apply {
+                setBackgroundColor(0xff162426.toInt())
+            }
+            val image = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+            }
+            thumb.addView(image, FrameLayout.LayoutParams(-1, -1))
+            val icon = TextView(this).apply {
+                text = if (item.mime.startsWith("video/")) "▶" else if (item.mime.startsWith("audio/")) "♫" else "▧"
+                gravity = Gravity.CENTER
+                textSize = 20f
+                setTextColor(Color.WHITE)
+                setShadowLayer(dp(3).toFloat(), 0f, 0f, Color.BLACK)
+            }
+            thumb.addView(icon, FrameLayout.LayoutParams(-1, -1))
+            // bolinha de seleção (só aparece no modo de seleção)
+            val dot = ImageView(this).apply {
+                visibility = View.GONE
+                setBackgroundResource(R.drawable.bg_hist_dot_off)
+                setPadding(dp(4), dp(4), dp(4), dp(4))
+            }
+            thumb.addView(dot, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.TOP or Gravity.START).apply {
+                setMargins(dp(6), dp(6), 0, 0)
+            })
+            row.addView(thumb, LinearLayout.LayoutParams(dp(96), dp(64)))
+            val labels = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), 0, 0, 0)
+            }
+            labels.addView(TextView(this).apply {
+                text = item.name
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setTextColor(Color.WHITE)
+                textSize = 15f
+            })
+            labels.addView(TextView(this).apply {
+                text = item.mime
+                textSize = 12f
+                setTextColor(0xffaab8bc.toInt())
+            })
+            row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+            val params = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+            row.setOnClickListener {
+                if (selecting) toggleSelection(item)
+                else if (item.mime.startsWith("video/")) VideoPlayer(this).openLocal(Uri.parse(item.uri), item.name)
+                else openHistoryItem(item)
+            }
+            // segurar: abre a seleção (ou alterna o item, se a seleção já estiver aberta)
+            row.setOnLongClickListener {
+                row.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                if (selecting) toggleSelection(item) else startSelection(item)
+                true
+            }
+            pressFeedback(row)
+            rowRefs[item.uri] = RowRefs(row, dot)
+            historyList.addView(row, params)
+            if (item.mime.startsWith("video/") || item.mime.startsWith("image/")) {
+                lifecycleScope.launch {
+                    val bmp = withContext(Dispatchers.IO) {
+                        runCatching {
+                            contentResolver.loadThumbnail(Uri.parse(item.uri), android.util.Size(dp(192), dp(128)), null)
+                        }.getOrNull()
+                    }
+                    if (bmp != null) image.setImageBitmap(bmp)
+                }
+            }
         }
         historyEmpty.visibility = if (historyItems.isEmpty()) View.VISIBLE else View.GONE
+        updateSelectionUi()
     }
 
     // ---------- formato ----------
