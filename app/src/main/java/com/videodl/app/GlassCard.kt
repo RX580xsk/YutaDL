@@ -1,5 +1,6 @@
 package com.videodl.app
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -8,6 +9,7 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Outline
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.RenderEffect
 import android.graphics.RenderNode
@@ -37,14 +39,14 @@ import androidx.annotation.RequiresApi
  * Sem RenderEffect (Android 10) ou com economia de bateria: card escuro
  * translúcido, como era antes, só que com a borda de vidro.
  */
-class GlassSurface(private val view: ViewGroup) {
+class GlassSurface(private val view: ViewGroup, cornerPx: Float = 0f) {
 
     /** View dona do fundo (o "content") e o fundo animado que fica nela. */
     var host: View? = null
     var backdrop: Drawable? = null
 
     private val density = view.resources.displayMetrics.density
-    private val radius = 24f * density
+    private val radius = if (cornerPx > 0f) cornerPx else 24f * density
     private val sheenInset = 5f * density
 
     private val tintPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -59,13 +61,25 @@ class GlassSurface(private val view: ViewGroup) {
     private val rimRect = RectF()
     private val sheenRect = RectF()
 
+    // realce de "selecionado" (verde-água), animado de 0 a 1
+    private val accentFill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val accentRim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.6f * density
+    }
+    private val accentRect = RectF()
+    private var selProgress = 0f
+    private var selTarget = 0f
+    private var selAnim: ValueAnimator? = null
+    private val visibleRect = Rect()
+
     private var node: RenderNode? = null
     private var blurActive = false
     private val loc = IntArray(2)
     private val hostLoc = IntArray(2)
 
     private var observer: ViewTreeObserver? = null
-    private val scrollListener = ViewTreeObserver.OnScrollChangedListener { view.invalidate() }
+    private val scrollListener = ViewTreeObserver.OnScrollChangedListener { invalidate() }
 
     init {
         view.setWillNotDraw(false)
@@ -96,9 +110,30 @@ class GlassSurface(private val view: ViewGroup) {
         }
     }
 
-    /** Chamado quando o fundo animado muda; só redesenha se o card está na tela. */
+    /** Chamado quando o fundo animado muda; só redesenha se o card está visível na tela. */
     fun invalidate() {
-        if (view.isShown) view.invalidate()
+        if (view.isShown && view.getLocalVisibleRect(visibleRect)) view.invalidate()
+    }
+
+    /** Liga/desliga o realce de seleção (com animação suave). */
+    fun setSelected(selected: Boolean, animate: Boolean) {
+        val to = if (selected) 1f else 0f
+        if (to == selTarget) return
+        selTarget = to
+        selAnim?.cancel()
+        if (!animate) {
+            selProgress = to
+            view.invalidate()
+            return
+        }
+        selAnim = ValueAnimator.ofFloat(selProgress, to).apply {
+            duration = 200
+            addUpdateListener {
+                selProgress = it.animatedValue as Float
+                view.invalidate()
+            }
+            start()
+        }
     }
 
     fun onSizeChanged(w: Int, h: Int) {
@@ -129,6 +164,8 @@ class GlassSurface(private val view: ViewGroup) {
         )
         val inset = rimPaint.strokeWidth / 2f
         rimRect.set(inset, inset, wf - inset, hf - inset)
+        val aInset = accentRim.strokeWidth / 2f
+        accentRect.set(aInset, aInset, wf - aInset, hf - aInset)
     }
 
     fun draw(canvas: Canvas) {
@@ -146,10 +183,21 @@ class GlassSurface(private val view: ViewGroup) {
         }
         canvas.drawRect(0f, 0f, w, h, if (sampled) tintPaint else fallbackPaint)
 
+        if (selProgress > 0f) {
+            accentFill.color = Color.argb((72 * selProgress).toInt(), 143, 211, 220)
+            canvas.drawRect(0f, 0f, w, h, accentFill)
+        }
+
         val sr = radius - sheenInset
         canvas.drawRoundRect(sheenRect, sr, sr, sheenPaint)
         val rr = radius - rimPaint.strokeWidth / 2f
         canvas.drawRoundRect(rimRect, rr, rr, rimPaint)
+
+        if (selProgress > 0f) {
+            accentRim.color = Color.argb((235 * selProgress).toInt(), 143, 211, 220)
+            val ar = radius - accentRim.strokeWidth / 2f
+            canvas.drawRoundRect(accentRect, ar, ar, accentRim)
+        }
     }
 
     @RequiresApi(31)
@@ -181,11 +229,23 @@ class GlassSurface(private val view: ViewGroup) {
     }
 }
 
+/** Lê app:glassCornerRadius; sem o atributo, o padrão é 24dp. */
+private fun readGlassCorner(context: Context, attrs: AttributeSet?): Float {
+    val def = 24f * context.resources.displayMetrics.density
+    if (attrs == null) return def
+    val ta = context.obtainStyledAttributes(attrs, R.styleable.GlassCard)
+    return try {
+        ta.getDimension(R.styleable.GlassCard_glassCornerRadius, def)
+    } finally {
+        ta.recycle()
+    }
+}
+
 class GlassCard @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null
 ) : LinearLayout(context, attrs) {
 
-    val glass = GlassSurface(this)
+    val glass = GlassSurface(this, readGlassCorner(context, attrs))
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
@@ -213,7 +273,7 @@ class GlassRadioGroup @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null
 ) : RadioGroup(context, attrs) {
 
-    val glass = GlassSurface(this)
+    val glass = GlassSurface(this, readGlassCorner(context, attrs))
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()

@@ -7,7 +7,6 @@ import android.content.ContentValues
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.Outline
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,7 +18,6 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewOutlineProvider
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.webkit.MimeTypeMap
@@ -32,6 +30,7 @@ import android.widget.ProgressBar
 import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -127,10 +126,6 @@ class MainActivity : AppCompatActivity() {
         setupHistory()
         setupFormat()
         updateBtn.setOnClickListener { updateEngine(true) }
-        appUpdater = AppUpdater(
-            this, findViewById(R.id.appVersionText), findViewById(R.id.appUpdateBtn),
-            findViewById(R.id.appUpdateStatus)
-        )
         findViewById<View>(R.id.deleteAllRow).apply {
             pressFeedback(this)
             setOnClickListener {
@@ -165,13 +160,11 @@ class MainActivity : AppCompatActivity() {
         handleShare(intent)
         initEngine()
         if (!prefs.getBoolean("tutorialDone", false)) showTutorial()
-        else if (savedInstanceState == null) appUpdater.check(manual = false)
     }
 
     // ---------- tutorial de primeira abertura ----------
 
     private var tutorial: TutorialOverlay? = null
-    private lateinit var appUpdater: AppUpdater
     private val tutorialBack = object : androidx.activity.OnBackPressedCallback(false) {
         override fun handleOnBackPressed() { tutorial?.back() }
     }
@@ -752,9 +745,11 @@ class MainActivity : AppCompatActivity() {
 
     // seleção e exclusão -------------------------------------------------
 
-    private class RowRefs(val row: View, val dot: ImageView)
+    private class RowRefs(val row: GlassCard, val dot: ImageView, var wasSel: Boolean = false)
 
     private val rowRefs = mutableMapOf<String, RowRefs>()
+    private val rowGlass = mutableListOf<GlassSurface>()
+    private var barShown = false
     private var selecting = false
     private val selected = linkedSetOf<String>()
     private var pendingSystemDelete: Set<String> = emptySet()
@@ -833,17 +828,48 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateSelectionUi() {
         selectionBack.isEnabled = selecting
-        findViewById<View>(R.id.historyTitle).visibility = if (selecting) View.INVISIBLE else View.VISIBLE
-        findViewById<View>(R.id.historySelectBar).visibility = if (selecting) View.VISIBLE else View.GONE
+        animateSelectBar(selecting)
         findViewById<TextView>(R.id.historyHint).setText(if (selecting) R.string.history_hint_select else R.string.history_hint)
         val n = selected.size
         findViewById<TextView>(R.id.historySelCount).text = resources.getQuantityString(R.plurals.selected_count, n, n)
         rowRefs.forEach { (uri, r) ->
             val sel = uri in selected
-            r.row.setBackgroundResource(if (sel) R.drawable.bg_hist_selected else R.drawable.card_bg)
+            r.row.glass.setSelected(sel, true)
             r.dot.visibility = if (selecting) View.VISIBLE else View.GONE
             r.dot.setBackgroundResource(if (sel) R.drawable.bg_hist_dot_on else R.drawable.bg_hist_dot_off)
             r.dot.setImageResource(if (sel) R.drawable.ic_hist_check else 0)
+            if (sel != r.wasSel) {
+                r.wasSel = sel
+                if (sel && selecting) {
+                    // o check "pula" ao marcar
+                    r.dot.scaleX = 0.5f
+                    r.dot.scaleY = 0.5f
+                    r.dot.animate().scaleX(1f).scaleY(1f).setDuration(260)
+                        .setInterpolator(OvershootInterpolator(3f)).start()
+                }
+            }
+        }
+    }
+
+    /** A barra de seleção desce suave sobre o título (e o título some junto). */
+    private fun animateSelectBar(show: Boolean) {
+        if (show == barShown) return
+        barShown = show
+        val bar = findViewById<View>(R.id.historySelectBar)
+        val title = findViewById<View>(R.id.historyTitle)
+        bar.animate().cancel()
+        title.animate().cancel()
+        if (show) {
+            bar.alpha = 0f
+            bar.translationY = -dp(10).toFloat()
+            bar.visibility = View.VISIBLE
+            bar.animate().alpha(1f).translationY(0f).setDuration(240)
+                .setInterpolator(DecelerateInterpolator()).start()
+            title.animate().alpha(0f).setDuration(120).start()
+        } else {
+            bar.animate().alpha(0f).translationY(-dp(10).toFloat()).setDuration(160)
+                .withEndAction { if (!barShown) bar.visibility = View.GONE }.start()
+            title.animate().alpha(1f).setDuration(200).start()
         }
     }
 
@@ -933,23 +959,27 @@ class MainActivity : AppCompatActivity() {
         if (selecting && selected.isEmpty()) selecting = false
         historyList.removeAllViews()
         rowRefs.clear()
+        glassCards.removeAll(rowGlass)
+        rowGlass.clear()
         historyItems.forEach { item ->
-            val row = LinearLayout(this).apply {
+            val row = GlassCard(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(10), dp(10), dp(10), dp(10))
-                setBackgroundResource(R.drawable.card_bg)
+                glass.host = content
+                glass.backdrop = aurora
+                glass.setSelected(item.uri in selected, false)
             }
+            glassCards += row.glass
+            rowGlass += row.glass
             val thumb = FrameLayout(this).apply {
                 setBackgroundColor(0xff162426.toInt())
-                // cantos arredondados (24dp do card - 10dp de margem = 14dp, curvas paralelas)
-                val corner = dp(14).toFloat()
-                clipToOutline = true
-                outlineProvider = object : ViewOutlineProvider() {
-                    override fun getOutline(view: View, outline: Outline) {
-                        outline.setRoundRect(0, 0, view.width, view.height, corner)
+                outlineProvider = object : android.view.ViewOutlineProvider() {
+                    override fun getOutline(v: View, outline: android.graphics.Outline) {
+                        outline.setRoundRect(0, 0, v.width, v.height, dp(14).toFloat())
                     }
                 }
+                clipToOutline = true
             }
             val image = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
@@ -1003,7 +1033,7 @@ class MainActivity : AppCompatActivity() {
                 true
             }
             pressFeedback(row)
-            rowRefs[item.uri] = RowRefs(row, dot)
+            rowRefs[item.uri] = RowRefs(row, dot, item.uri in selected)
             historyList.addView(row, params)
             if (item.mime.startsWith("video/") || item.mime.startsWith("image/")) {
                 lifecycleScope.launch {

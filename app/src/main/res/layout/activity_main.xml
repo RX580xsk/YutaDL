@@ -385,8 +385,8 @@
             <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:minHeight="48dp">
+                android:layout_marginTop="8dp"
+                android:minHeight="56dp">
 
                 <TextView
                     android:id="@+id/historyTitle"
@@ -398,22 +398,39 @@
                     android:textSize="30sp"
                     android:textStyle="bold" />
 
-                <LinearLayout
+                <!-- barra de seleção: cápsula de vidro -->
+                <com.videodl.app.GlassCard
                     android:id="@+id/historySelectBar"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
+                    android:layout_height="56dp"
                     android:layout_gravity="center_vertical"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:visibility="gone">
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:visibility="gone"
+                    app:glassCornerRadius="28dp">
+
+                    <ImageView
+                        android:id="@+id/selCancel"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:clickable="true"
+                        android:contentDescription="@string/cd_cancel_selection"
+                        android:focusable="true"
+                        android:padding="10dp"
+                        android:src="@drawable/ic_hist_close"
+                        android:tint="#E6EEF0" />
 
                     <TextView
                         android:id="@+id/historySelCount"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
                         android:layout_weight="1"
                         android:textColor="#FFFFFF"
-                        android:textSize="22sp"
+                        android:textSize="18sp"
                         android:textStyle="bold" />
 
                     <ImageView
@@ -426,32 +443,22 @@
                         android:focusable="true"
                         android:padding="10dp"
                         android:src="@drawable/ic_hist_done_all"
-                        android:tint="#C5CDCF" />
+                        android:tint="#E6EEF0" />
 
                     <ImageView
                         android:id="@+id/selDelete"
                         android:layout_width="44dp"
                         android:layout_height="44dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:layout_marginStart="4dp"
+                        android:background="@drawable/bg_hist_danger"
                         android:clickable="true"
                         android:contentDescription="@string/cd_delete"
                         android:focusable="true"
+                        android:foreground="?attr/selectableItemBackgroundBorderless"
                         android:padding="10dp"
                         android:src="@drawable/ic_hist_trash"
                         android:tint="#FF8A80" />
-
-                    <ImageView
-                        android:id="@+id/selCancel"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:clickable="true"
-                        android:contentDescription="@string/cd_cancel_selection"
-                        android:focusable="true"
-                        android:padding="10dp"
-                        android:src="@drawable/ic_hist_close"
-                        android:tint="#C5CDCF" />
-                </LinearLayout>
+                </com.videodl.app.GlassCard>
             </FrameLayout>
 
             <TextView
@@ -623,30 +630,6 @@
 
                 <TextView
                     android:id="@+id/settingsStatus"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:textColor="#C5CDCF" />
-
-                <TextView
-                    android:id="@+id/appVersionText"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:textColor="#FFFFFF" />
-
-                <Button
-                    android:id="@+id/appUpdateBtn"
-                    android:layout_width="match_parent"
-                    android:layout_height="52dp"
-                    android:layout_marginTop="14dp"
-                    android:backgroundTint="@color/accent"
-                    android:text="@string/btn_app_update"
-                    android:textColor="#062429"
-                    app:cornerRadius="26dp" />
-
-                <TextView
-                    android:id="@+id/appUpdateStatus"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
