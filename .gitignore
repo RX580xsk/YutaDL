@@ -20,3 +20,6 @@ keystore.properties
 # APKs gerados (os APKs vão em Releases, não no código)
 *.apk
 *.aab
+
+# Backups
+*.bak

@@ -7,6 +7,7 @@ import android.content.ContentValues
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Outline
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,6 +19,7 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.webkit.MimeTypeMap
@@ -30,7 +32,6 @@ import android.widget.ProgressBar
 import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -501,16 +502,17 @@ class MainActivity : AppCompatActivity() {
     private fun showDetails() {
         val text = synchronized(detail) { detail.toString().trim() }
         if (text.isEmpty()) return
-        AlertDialog.Builder(this)
-            .setTitle(R.string.details_title)
-            .setMessage(text)
-            .setPositiveButton(R.string.details_copy) { _, _ ->
-                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("error", text))
-                Toast.makeText(this, R.string.copied, Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton(R.string.details_close, null)
-            .show()
+        GlassDialog.show(
+            activity = this,
+            title = getString(R.string.details_title),
+            message = text,
+            positive = getString(R.string.details_copy),
+            negative = getString(R.string.details_close)
+        ) {
+            val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("error", text))
+            Toast.makeText(this, R.string.copied, Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun isImageUrl(url: String): Boolean =
@@ -870,13 +872,15 @@ class MainActivity : AppCompatActivity() {
 
     /** Aviso antes de apagar: os arquivos também somem do celular (e da galeria). */
     private fun showDeleteDialog(title: String, message: String, items: List<HItem>) {
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(title)
-            .setMessage(message)
-            .setPositiveButton(R.string.btn_delete) { _, _ -> deleteItems(items) }
-            .setNegativeButton(R.string.btn_cancel, null)
-            .show()
-        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)?.setTextColor(Color.parseColor("#FF8A80"))
+        GlassDialog.show(
+            activity = this,
+            title = title,
+            message = message,
+            positive = getString(R.string.btn_delete),
+            negative = getString(R.string.btn_cancel),
+            danger = true,
+            iconRes = R.drawable.ic_hist_trash
+        ) { deleteItems(items) }
     }
 
     private fun deleteItems(items: List<HItem>) {
@@ -938,6 +942,14 @@ class MainActivity : AppCompatActivity() {
             }
             val thumb = FrameLayout(this).apply {
                 setBackgroundColor(0xff162426.toInt())
+                // cantos arredondados (24dp do card - 10dp de margem = 14dp, curvas paralelas)
+                val corner = dp(14).toFloat()
+                clipToOutline = true
+                outlineProvider = object : ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: Outline) {
+                        outline.setRoundRect(0, 0, view.width, view.height, corner)
+                    }
+                }
             }
             val image = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP

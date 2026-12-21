@@ -5,13 +5,14 @@
 Android app to download videos, audio and photos from **Instagram, TikTok, YouTube, Facebook** and many other sites. No login, no sign-up, free.
 
 <p align="center">
-  <img src="docs/screenshots/home.png" width="200" alt="Home screen">
-  <img src="docs/screenshots/format.png" width="200" alt="Format selection">
-  <img src="docs/screenshots/settings.png" width="200" alt="Settings">
-  <img src="docs/screenshots/tutorial.png" width="200" alt="First-run tutorial">
+  <img src="docs/screenshots/home.png" width="170" alt="Home screen">
+  <img src="docs/screenshots/history.png" width="170" alt="History with selection">
+  <img src="docs/screenshots/delete.png" width="170" alt="Delete confirmation">
+  <img src="docs/screenshots/format.png" width="170" alt="Format selection">
+  <img src="docs/screenshots/settings.png" width="170" alt="Settings">
 </p>
 
-<sub>Screenshots show the Portuguese interface. The app also comes in English and Spanish and follows your phone language.</sub>
+<sub>Screenshots show the English and Portuguese interfaces. The app also comes in Spanish and follows your phone language.</sub>
 
 > **Notice:** YutaDL is meant for downloading content you have the right to download. Use is the sole responsibility of the user. Respect copyright and each platform's terms of service.
 
