@@ -634,6 +634,30 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
                     android:textColor="#C5CDCF" />
+
+                <TextView
+                    android:id="@+id/appVersionText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:textColor="#FFFFFF" />
+
+                <Button
+                    android:id="@+id/appUpdateBtn"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="14dp"
+                    android:backgroundTint="@color/accent"
+                    android:text="@string/btn_app_update"
+                    android:textColor="#062429"
+                    app:cornerRadius="26dp" />
+
+                <TextView
+                    android:id="@+id/appUpdateStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:textColor="#C5CDCF" />
             </com.videodl.app.GlassCard>
 
             <LinearLayout

@@ -126,6 +126,10 @@ class MainActivity : AppCompatActivity() {
         setupHistory()
         setupFormat()
         updateBtn.setOnClickListener { updateEngine(true) }
+        appUpdater = AppUpdater(
+            this, findViewById(R.id.appVersionText), findViewById(R.id.appUpdateBtn),
+            findViewById(R.id.appUpdateStatus)
+        )
         findViewById<View>(R.id.deleteAllRow).apply {
             pressFeedback(this)
             setOnClickListener {
@@ -160,11 +164,13 @@ class MainActivity : AppCompatActivity() {
         handleShare(intent)
         initEngine()
         if (!prefs.getBoolean("tutorialDone", false)) showTutorial()
+        else if (savedInstanceState == null) appUpdater.check(manual = false)
     }
 
     // ---------- tutorial de primeira abertura ----------
 
     private var tutorial: TutorialOverlay? = null
+    private lateinit var appUpdater: AppUpdater
     private val tutorialBack = object : androidx.activity.OnBackPressedCallback(false) {
         override fun handleOnBackPressed() { tutorial?.back() }
     }
