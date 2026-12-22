@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_downloading_title">Descargando la versión %1$s</string>
+    <string name="app_dl_speed">Velocidad</string>
+    <string name="app_dl_done">Descargado</string>
+    <string name="app_dl_left">Restante</string>
+    <string name="app_dl_progress">%1$d de %2$d MB</string>
+    <string name="app_dl_eta_s">≈ %1$d s</string>
+    <string name="app_dl_eta_min">≈ %1$d min</string>
+    <string name="app_new_ask">¿Quieres actualizar ahora?</string>
+    <string name="app_meta_metered">Datos móviles</string>
+    <string name="app_dl_verifying">Verificando el archivo…</string>
+    <string name="app_dl_ready">Listo para instalar</string>
+    <string name="app_dl_lost">Conexión perdida. Lo que ya se descargó se conserva.</string>
+    <string name="app_dl_retry">Reintentar</string>
+    <string name="app_dl_paused">Descarga en pausa. Al actualizar de nuevo, continúa donde se quedó.</string>
+</resources>
