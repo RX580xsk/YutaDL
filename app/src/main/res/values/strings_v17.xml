@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="link_needed">Paste a link to enable the button.</string>
+    <string name="link_invalid">This doesn’t look like a link. Copy the video address and paste again.</string>
+    <string name="action_paste_search">Paste link and search</string>
+    <string name="action_paste_link">Paste a link</string>
+    <string name="action_open">Open</string>
+    <string name="action_share">Share</string>
+    <string name="action_another">Download another video</string>
+    <string name="action_open_folder">Open folder</string>
+    <string name="action_redownload">Download again</string>
+    <string name="cd_more">More actions</string>
+    <string name="search_history">Search history</string>
+    <string name="search_empty">Nothing found.</string>
+    <string name="status_finishing">Finishing…</string>
+    <string name="preview_slow">Taking longer than usual.</string>
+    <string name="preview_retry">Try again</string>
+    <string name="preview_skip">Download without preview</string>
+    <string name="preview_failed">Couldn’t load the preview</string>
+    <string name="preview_failed_hint">Try again or download without it.</string>
+    <string name="format_this_video">For this video.</string>
+    <string name="format_default">Use as default for next downloads</string>
+    <string name="btn_confirm">Confirm</string>
+    <string name="busy_wait">Wait for the current task to finish.</string>
+    <string name="action_another_audio">Download another audio</string>
+    <string name="action_another_image">Download another image</string>
+    <string name="action_another_photos">Download other photos</string>
+    <string name="progress_only">%1$d%%</string>
+    <string name="progress_eta_s">%1$d%% · ≈ %2$d s left</string>
+    <string name="progress_eta_min">%1$d%% · ≈ %2$d min %3$d s left</string>
+</resources>

@@ -210,6 +210,94 @@
                     android:layout_marginTop="10dp"
                     android:textColor="#C5CDCF"
                     android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/resultActions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+                    <Button
+                        android:id="@+id/openBtn"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="52dp"
+                        android:backgroundTint="@color/accent"
+                        android:textColor="#06232B"
+                        android:text="@string/action_open"
+                        android:textAllCaps="false"
+                        android:textSize="14sp"
+                        android:maxLines="1"
+                        android:ellipsize="end"
+                        app:cornerRadius="26dp" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:baselineAligned="false"
+                        android:orientation="horizontal">
+                    <Button
+                        android:id="@+id/shareBtn"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:minHeight="52dp"
+                        android:backgroundTint="#2493D3DF"
+                        android:textColor="#FFFFFF"
+                        android:text="@string/action_share"
+                        android:textAllCaps="false"
+                        android:textSize="14sp"
+                        android:maxLines="1"
+                        android:ellipsize="end"
+                        android:layout_weight="1"
+                        android:layout_marginEnd="8dp"
+                        app:cornerRadius="26dp" />
+                    <Button
+                        android:id="@+id/historyBtn"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:minHeight="52dp"
+                        android:backgroundTint="#2493D3DF"
+                        android:textColor="#FFFFFF"
+                        android:text="@string/nav_history"
+                        android:textAllCaps="false"
+                        android:textSize="14sp"
+                        android:maxLines="1"
+                        android:ellipsize="end"
+                        android:layout_weight="1"
+                        app:cornerRadius="26dp" />
+                    </LinearLayout>
+                    <Button
+                        android:id="@+id/anotherBtn"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="52dp"
+                        android:backgroundTint="#2493D3DF"
+                        android:textColor="#FFFFFF"
+                        android:text="@string/action_another"
+                        android:textAllCaps="false"
+                        android:textSize="14sp"
+                        android:maxLines="1"
+                        android:ellipsize="end"
+                        app:cornerRadius="26dp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/linkHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:textSize="13sp" />
+                <Button
+                    android:id="@+id/pasteSearchBtn"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:backgroundTint="#2493D3DF"
+                    android:textColor="#FFFFFF"
+                    android:text="@string/action_paste_search"
+                    android:textAllCaps="false"
+                    android:textSize="13sp"
+                    android:layout_marginTop="8dp"
+                    app:cornerRadius="26dp" />
             </com.videodl.app.GlassCard>
         <LinearLayout
             android:layout_width="match_parent"
@@ -509,10 +597,24 @@
                 android:textColor="#9FB0B4"
                 android:textSize="14sp" />
 
+            <EditText
+                android:id="@+id/historySearch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:backgroundTint="@color/accent"
+                android:hint="@string/search_history"
+                android:imeOptions="actionSearch"
+                android:importantForAutofill="no"
+                android:inputType="text"
+                android:minHeight="48dp"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#9FB0B4" />
+
             <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="12dp"
                 android:layout_weight="1">
 
                 <com.videodl.app.StretchScrollView
@@ -536,7 +638,20 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
                     android:text="@string/history_empty"
-                    android:textColor="#7F9096" />
+                    android:textColor="#9FB0B4" />
+
+                <Button
+                    android:id="@+id/historyPaste"
+                    android:layout_width="wrap_content"
+                    android:layout_height="52dp"
+                    android:layout_gravity="center"
+                    android:translationY="48dp"
+                    android:backgroundTint="@color/accent"
+                    android:text="@string/action_paste_link"
+                    android:textAllCaps="false"
+                    android:textColor="#06232B"
+                    android:visibility="gone"
+                    app:cornerRadius="26dp" />
             </FrameLayout>
         </LinearLayout>
 

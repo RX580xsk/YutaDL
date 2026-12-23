@@ -56,7 +56,7 @@ import java.net.URL
 
 class MainActivity : AppCompatActivity() {
 
-    private data class HItem(val name: String, val uri: String, val mime: String)
+    private data class HItem(val name: String, val uri: String, val mime: String, val src: String = "")
 
     private lateinit var content: BackdropFrame
     private lateinit var aurora: AuroraDrawable
@@ -95,6 +95,15 @@ class MainActivity : AppCompatActivity() {
     private var current = 0
     private var ready = false
     private var downloading = false
+
+    private var fmtOnce: Int? = null          // formato só para o vídeo atual
+    private var lastSeenUrl = ""
+    private var showingResult = false
+    private var lastSaved: List<Pair<String, String>> = emptyList()   // uri, mime
+    private var historyQuery = ""
+    private lateinit var linkHint: TextView
+    private lateinit var pasteSearchBtn: View
+    private lateinit var resultActions: View
 
     private val accent = Color.parseColor("#8FD3DC")
     private val tabOff = Color.parseColor("#C5CDCF")
@@ -143,10 +152,14 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, tutorialBack)
         onBackPressedDispatcher.addCallback(this, selectionBack)
+        linkHint = findViewById(R.id.linkHint)
+        pasteSearchBtn = findViewById(R.id.pasteSearchBtn)
+        resultActions = findViewById(R.id.resultActions)
+        setupResultActions()
         setupInsets()
         setupNav()
         setupHome()
-        preview = PreviewController(this, urlInput, { extractUrl(it) }, { VideoPlayer(this).openPreview(it) })
+        preview = PreviewController(this, urlInput, { extractUrl(it) }, { VideoPlayer(this).openPreview(it) }, onSkip = { btn.performClick() })
         setupHistory()
         setupFormat()
         updateBtn.setOnClickListener { updateEngine(true) }
@@ -357,7 +370,7 @@ class MainActivity : AppCompatActivity() {
         setupHomeExtras()
         btn.setOnClickListener {
             val url = extractUrl(urlInput.text.toString())
-            if (url.isBlank()) {
+            if (!isLink(url)) {
                 status.setText(R.string.status_invalid_link)
             } else download(url)
         }
@@ -370,7 +383,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun extractUrl(text: String): String =
-        Regex("https?://\\S+").find(text)?.value ?: text.trim()
+        Regex("https?://\\S+").find(text)?.value ?: text.trim().let {
+            // "vt.tiktok.com/abc" sem https também vale
+            if (Regex("^[\\w-]+(\\.[\\w-]+)+/\\S*$").matches(it)) "https://$it" else it
+        }
+
+    private fun isLink(url: String): Boolean =
+        Regex("^https?://[^\\s/]+\\.\\S+$", RegexOption.IGNORE_CASE).matches(url)
+
+    private fun currentFmt(): Int = fmtOnce ?: prefs.getInt("fmt", 0)
 
     private fun initEngine() {
         lifecycleScope.launch {
@@ -417,7 +438,10 @@ class MainActivity : AppCompatActivity() {
         btn.setText(R.string.btn_downloading)
         progress.progress = 0
         status.setText(R.string.status_downloading)
-        val fmt = prefs.getInt("fmt", 0)
+        val fmt = currentFmt()
+        showingResult = false
+        resultActions.visibility = View.GONE
+        lastSaved = emptyList()
 
         lifecycleScope.launch {
             var saved = false
@@ -501,10 +525,11 @@ class MainActivity : AppCompatActivity() {
                     val toSave = if (media.isNotEmpty()) listOf(media.maxByOrNull { it.lastModified() }!!)
                     else all.filter { mimeOf(it).startsWith("image/") }.sortedBy { it.name }
                     if (toSave.isEmpty()) throw Exception("file not found")
-                    toSave.forEach { f ->
+                    lastSaved = toSave.map { f ->
                         val m = mimeOf(f)
                         val uri = saveToDownloads(f, m)
-                        addHistory(f.name, uri.toString(), m)
+                        addHistory(f.name, uri.toString(), m, url)
+                        uri.toString() to m
                     }
                     saved = true
                     if (toSave.size == 1) getString(R.string.saved_one, toSave[0].name)
@@ -518,6 +543,18 @@ class MainActivity : AppCompatActivity() {
             downloading = false
             setBtnBusy(false)
             updateButton()
+            showingResult = true
+            resultActions.visibility = if (saved) View.VISIBLE else View.GONE
+            // o botão acompanha o tipo do que acabou de ser baixado
+            val mime = lastSaved.firstOrNull()?.second.orEmpty()
+            findViewById<Button>(R.id.anotherBtn).setText(
+                when {
+                    mime.startsWith("audio/") -> R.string.action_another_audio
+                    mime.startsWith("image/") && lastSaved.size > 1 -> R.string.action_another_photos
+                    mime.startsWith("image/") -> R.string.action_another_image
+                    else -> R.string.action_another
+                }
+            )
             if (saved && howOpen) setHowOpen(false, true) // depois do 1º download o guia recolhe
         }
     }
@@ -622,11 +659,13 @@ class MainActivity : AppCompatActivity() {
             }
         }
         var last = -1
-        YoutubeDL.getInstance().execute(req, "dl") { p, _, _ ->
+        var lastEta = -1L
+        YoutubeDL.getInstance().execute(req, "dl") { p, eta, _ ->
             val v = p.toInt().coerceIn(0, 100)
-            if (v != last) {
+            if (v != last || eta != lastEta) {
                 last = v
-                progress.post { setProgressUi(v) }
+                lastEta = eta
+                progress.post { setProgressUi(v, eta) }
             }
         }
     }
@@ -698,6 +737,7 @@ class MainActivity : AppCompatActivity() {
                 val buf = ByteArray(64 * 1024)
                 var sum = 0L
                 var last = -1
+                val start = android.os.SystemClock.elapsedRealtime()
                 while (true) {
                     val n = input.read(buf)
                     if (n < 0) break
@@ -707,7 +747,10 @@ class MainActivity : AppCompatActivity() {
                         val p = (sum * 100 / total).toInt()
                         if (p != last) {
                             last = p
-                            progress.post { setProgressUi(p) }
+                            // estimativa pela velocidade média, depois de 1 s de download
+                            val elapsed = android.os.SystemClock.elapsedRealtime() - start
+                            val eta = if (elapsed >= 1000) (total - sum) * elapsed / sum / 1000 else -1L
+                            progress.post { setProgressUi(p, eta) }
                         }
                     }
                 }
@@ -749,10 +792,10 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- histórico ----------
 
-    private fun addHistory(name: String, uri: String, mime: String) {
+    private fun addHistory(name: String, uri: String, mime: String, src: String) {
         val old = JSONArray(prefs.getString("history", "[]"))
         val out = JSONArray()
-        out.put(JSONObject().put("n", name).put("u", uri).put("m", mime))
+        out.put(JSONObject().put("n", name).put("u", uri).put("m", mime).put("s", src))
         for (i in 0 until minOf(old.length(), 99)) out.put(old.get(i))
         prefs.edit().putString("history", out.toString()).apply()
     }
@@ -783,7 +826,7 @@ class MainActivity : AppCompatActivity() {
 
     // seleção e exclusão -------------------------------------------------
 
-    private class RowRefs(val row: GlassCard, val dot: ImageView, var wasSel: Boolean = false)
+    private class RowRefs(val row: GlassCard, val dot: ImageView, val more: View, var wasSel: Boolean = false)
 
     private val rowRefs = mutableMapOf<String, RowRefs>()
     private val rowGlass = mutableListOf<GlassSurface>()
@@ -824,13 +867,25 @@ class MainActivity : AppCompatActivity() {
             }
         }
         findViewById<View>(R.id.selDelete).setOnClickListener { confirmDeleteSelected() }
+        findViewById<EditText>(R.id.historySearch).addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                historyQuery = s?.toString()?.trim().orEmpty()
+                refreshHistory()
+            }
+        })
+        findViewById<View>(R.id.historyPaste).setOnClickListener {
+            select(0, true)
+            pasteFromClipboard()
+        }
     }
 
     private fun loadHistory(): List<HItem> = try {
         val arr = JSONArray(prefs.getString("history", "[]"))
         (0 until arr.length()).map {
             val o = arr.getJSONObject(it)
-            HItem(o.getString("n"), o.getString("u"), o.optString("m", "video/mp4"))
+            HItem(o.getString("n"), o.getString("u"), o.optString("m", "video/mp4"), o.optString("s"))
         }
     } catch (e: Exception) {
         emptyList()
@@ -840,7 +895,7 @@ class MainActivity : AppCompatActivity() {
         if (uris.isEmpty()) return
         val keep = JSONArray()
         loadHistory().filter { it.uri !in uris }.forEach {
-            keep.put(JSONObject().put("n", it.name).put("u", it.uri).put("m", it.mime))
+            keep.put(JSONObject().put("n", it.name).put("u", it.uri).put("m", it.mime).put("s", it.src))
         }
         prefs.edit().putString("history", keep.toString()).apply()
     }
@@ -874,6 +929,7 @@ class MainActivity : AppCompatActivity() {
             val sel = uri in selected
             r.row.glass.setSelected(sel, true)
             r.dot.visibility = if (selecting) View.VISIBLE else View.GONE
+            r.more.visibility = if (selecting) View.GONE else View.VISIBLE
             r.dot.setBackgroundResource(if (sel) R.drawable.bg_hist_dot_on else R.drawable.bg_hist_dot_off)
             r.dot.setImageResource(if (sel) R.drawable.ic_hist_check else 0)
             if (sel != r.wasSel) {
@@ -992,7 +1048,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshHistory() {
-        historyItems = loadHistory()
+        val all = loadHistory()
+        historyItems = all.filter { it.name.contains(historyQuery, ignoreCase = true) }
         selected.retainAll(historyItems.map { it.uri }.toSet())
         if (selecting && selected.isEmpty()) selecting = false
         historyList.removeAllViews()
@@ -1058,6 +1115,17 @@ class MainActivity : AppCompatActivity() {
                 setTextColor(0xffaab8bc.toInt())
             })
             row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+            val more = TextView(this).apply {
+                text = "⋮"
+                textSize = 22f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                contentDescription = getString(R.string.cd_more)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { showItemMenu(this, item) }
+            }
+            row.addView(more, LinearLayout.LayoutParams(dp(44), dp(44)))
             val params = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
             row.setOnClickListener {
                 if (selecting) toggleSelection(item)
@@ -1071,7 +1139,7 @@ class MainActivity : AppCompatActivity() {
                 true
             }
             pressFeedback(row)
-            rowRefs[item.uri] = RowRefs(row, dot, item.uri in selected)
+            rowRefs[item.uri] = RowRefs(row, dot, more, item.uri in selected)
             historyList.addView(row, params)
             if (item.mime.startsWith("video/") || item.mime.startsWith("image/")) {
                 lifecycleScope.launch {
@@ -1084,7 +1152,10 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+        historyEmpty.setText(if (all.isEmpty()) R.string.history_empty else R.string.search_empty)
         historyEmpty.visibility = if (historyItems.isEmpty()) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.historyPaste).visibility = if (all.isEmpty()) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.historySearch).visibility = if (all.isEmpty()) View.GONE else View.VISIBLE
         updateSelectionUi()
     }
 
@@ -1096,21 +1167,93 @@ class MainActivity : AppCompatActivity() {
             GlassDialog.showChoice(
                 activity = this,
                 title = getString(R.string.nav_format),
-                subtitle = getString(R.string.format_hint),
+                subtitle = getString(R.string.format_this_video),
                 options = listOf(
                     getString(R.string.fmt_best), getString(R.string.fmt_720), getString(R.string.fmt_mp3)
                 ),
-                selected = prefs.getInt("fmt", 0)
-            ) { i ->
-                prefs.edit().putInt("fmt", i).apply()
+                selected = currentFmt(),
+                checkLabel = getString(R.string.format_default),
+                confirmLabel = getString(R.string.btn_confirm)
+            ) { i, asDefault ->
+                if (asDefault) {
+                    prefs.edit().putInt("fmt", i).apply()
+                    fmtOnce = null
+                } else fmtOnce = i
                 updateFormatPill()
             }
         }
     }
 
+    // ---------- ações: resultado e itens do histórico ----------
+
+    private fun setupResultActions() {
+        findViewById<View>(R.id.openBtn).setOnClickListener {
+            val (uri, mime) = lastSaved.firstOrNull() ?: return@setOnClickListener
+            val item = HItem(getString(R.string.preview_default_video), uri, mime)
+            if (mime.startsWith("video/")) VideoPlayer(this).openLocal(Uri.parse(uri), item.name)
+            else openHistoryItem(item)
+        }
+        findViewById<View>(R.id.shareBtn).setOnClickListener { share(lastSaved) }
+        findViewById<View>(R.id.historyBtn).setOnClickListener { select(1, true) }
+        findViewById<View>(R.id.anotherBtn).setOnClickListener { urlInput.text.clear() }
+        pasteSearchBtn.setOnClickListener { pasteFromClipboard() }
+    }
+
+    private fun share(files: List<Pair<String, String>>) {
+        if (files.isEmpty()) return
+        val uris = ArrayList(files.map { Uri.parse(it.first) })
+        val send = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE)
+        send.type = files.map { it.second }.distinct().singleOrNull() ?: "*/*"
+        if (uris.size == 1) send.putExtra(Intent.EXTRA_STREAM, uris[0])
+        else send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+        val clip = ClipData.newRawUri("", uris[0])
+        uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
+        send.clipData = clip
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        startActivity(Intent.createChooser(send, getString(R.string.action_share)))
+    }
+
+    private fun showItemMenu(anchor: View, item: HItem) {
+        val menu = android.widget.PopupMenu(this, anchor)
+        menu.menu.add(0, 1, 0, R.string.action_share)
+        menu.menu.add(0, 2, 1, R.string.action_open_folder)
+        if (item.src.isNotBlank()) menu.menu.add(0, 3, 2, R.string.action_redownload)
+        menu.menu.add(0, 4, 3, R.string.btn_delete)
+        menu.setOnMenuItemClickListener {
+            when (it.itemId) {
+                1 -> share(listOf(item.uri to item.mime))
+                2 -> try {
+                    startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS))
+                } catch (e: ActivityNotFoundException) {
+                    Toast.makeText(this, R.string.toast_cant_open_file, Toast.LENGTH_SHORT).show()
+                }
+                3 -> redownload(item)
+                4 -> showDeleteDialog(
+                    resources.getQuantityString(R.plurals.del_sel_title, 1, 1),
+                    getString(R.string.del_sel_message),
+                    listOf(item)
+                )
+            }
+            true
+        }
+        menu.show()
+    }
+
+    private fun redownload(item: HItem) {
+        if (!ready || downloading) {
+            Toast.makeText(this, R.string.busy_wait, Toast.LENGTH_SHORT).show()
+            return
+        }
+        select(0, true)
+        urlInput.setText(item.src)
+        if (item.mime.startsWith("audio/")) fmtOnce = 2
+        updateFormatPill()
+        download(item.src)
+    }
+
     private fun updateFormatPill() {
         formatPill.setText(
-            when (prefs.getInt("fmt", 0)) {
+            when (currentFmt()) {
                 1 -> R.string.fmt_pill_720
                 2 -> R.string.fmt_pill_mp3
                 else -> R.string.fmt_pill_best
@@ -1162,6 +1305,24 @@ class MainActivity : AppCompatActivity() {
         pasteBtn.contentDescription = getString(if (has) R.string.cd_clear else R.string.cd_paste)
         val url = extractUrl(urlInput.text.toString())
         val name = if (has && url.startsWith("http", ignoreCase = true)) platformOf(url) else null
+        val valid = has && isLink(url)
+        if (url != lastSeenUrl) {
+            lastSeenUrl = url
+            fmtOnce = null
+            updateFormatPill()
+            // sobras do download anterior somem quando o link muda
+            if (!downloading && showingResult) {
+                showingResult = false
+                status.text = ""
+                progress.progress = 0
+                resultActions.visibility = View.GONE
+            }
+        }
+        linkHint.visibility = if (valid) View.GONE else View.VISIBLE
+        linkHint.setText(if (has) R.string.link_invalid else R.string.link_needed)
+        linkHint.setTextColor(Color.parseColor(if (has) "#FFB4AB" else "#C5CDCF"))
+        pasteSearchBtn.visibility = if (has) View.GONE else View.VISIBLE
+        howCard.visibility = if (valid) View.GONE else View.VISIBLE
         platformBadge.visibility = if (name == null) View.GONE else View.VISIBLE
         if (name != null) platformBadge.text = name
         updateButton()
@@ -1177,7 +1338,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Baixar só fica ativo com o motor pronto, sem download em andamento e com algo no campo. */
     private fun updateButton() {
-        btn.isEnabled = ready && !downloading && !urlInput.text.isNullOrBlank()
+        btn.isEnabled = ready && !downloading && isLink(extractUrl(urlInput.text.toString()))
     }
 
     private fun setBtnBusy(busy: Boolean) {
@@ -1191,9 +1352,21 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun setProgressUi(v: Int) {
+    private fun setProgressUi(v: Int, eta: Long) {
         progress.progress = v
-        if (downloading && v > 0) btn.text = getString(R.string.btn_downloading_pct, v)
+        if (!downloading || v <= 0) return
+        if (v >= 100) {
+            // ainda falta converter/juntar e gravar o arquivo
+            btn.setText(R.string.status_finishing)
+            status.setText(R.string.status_finishing)
+        } else {
+            btn.text = getString(R.string.btn_downloading_pct, v)
+            status.text = when {
+                eta <= 0 -> getString(R.string.progress_only, v)
+                eta < 60 -> getString(R.string.progress_eta_s, v, eta.toInt())
+                else -> getString(R.string.progress_eta_min, v, (eta / 60).toInt(), (eta % 60).toInt())
+            }
+        }
     }
 
     private fun setHowOpen(open: Boolean, userAction: Boolean) {

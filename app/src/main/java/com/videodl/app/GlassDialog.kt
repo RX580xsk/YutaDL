@@ -195,7 +195,9 @@ object GlassDialog {
         subtitle: CharSequence?,
         options: List<CharSequence>,
         selected: Int,
-        onSelect: (Int) -> Unit
+        checkLabel: CharSequence,
+        confirmLabel: CharSequence,
+        onConfirm: (Int, Boolean) -> Unit
     ): Dialog {
         val density = activity.resources.displayMetrics.density
         fun dp(v: Int) = (v * density).toInt()
@@ -221,53 +223,76 @@ object GlassDialog {
             }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(2) })
         }
 
+        var chosen = selected
+        val paints = mutableListOf<(Boolean) -> Unit>()
         options.forEachIndexed { i, label ->
-            val on = i == selected
-            val ring = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setStroke(dp(2), if (on) ACCENT else 0xFFA9C1C5.toInt())
+            val radio = View(activity)
+            val text = TextView(activity).apply {
+                this.text = label
+                setTextColor(Color.WHITE)
+                textSize = 16f
             }
-            val radioBg: android.graphics.drawable.Drawable = if (on) {
-                val dot = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(ACCENT)
-                }
-                LayerDrawable(arrayOf(ring, dot)).apply { setLayerInset(1, dp(5), dp(5), dp(5), dp(5)) }
-            } else ring
-            val radio = View(activity).apply { background = radioBg }
-
+            val shape = GradientDrawable().apply { cornerRadius = dp(20).toFloat() }
+            val mask = GradientDrawable().apply {
+                cornerRadius = dp(20).toFloat()
+                setColor(Color.WHITE)
+            }
             val row = LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(60)
                 setPadding(dp(16), dp(8), dp(16), dp(8))
-                val r = dp(20).toFloat()
-                val shape = GradientDrawable().apply {
-                    cornerRadius = r
-                    setColor(if (on) Color.argb(41, 143, 211, 220) else Color.argb(15, 255, 255, 255))
-                    setStroke(dp(1), if (on) Color.argb(115, 143, 211, 220) else Color.argb(31, 255, 255, 255))
-                }
-                val mask = GradientDrawable().apply {
-                    cornerRadius = r
-                    setColor(Color.WHITE)
-                }
                 background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), shape, mask)
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
-                    dialog.dismiss()
-                    onSelect(i)
+                    chosen = i
+                    paints.forEachIndexed { j, paint -> paint(j == chosen) }
                 }
             }
+            val paint: (Boolean) -> Unit = { on ->
+                shape.setColor(if (on) Color.argb(41, 143, 211, 220) else Color.argb(15, 255, 255, 255))
+                shape.setStroke(dp(1), if (on) Color.argb(115, 143, 211, 220) else Color.argb(31, 255, 255, 255))
+                radio.background = GradientDrawable().apply {
+                    this.shape = GradientDrawable.OVAL
+                    setColor(if (on) ACCENT else Color.TRANSPARENT)
+                    setStroke(dp(2), if (on) ACCENT else 0xFFA9C1C5.toInt())
+                }
+                text.typeface = if (on) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                row.isSelected = on
+            }
+            paints += paint
+            paint(i == chosen)
             row.addView(radio, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(14) })
-            row.addView(TextView(activity).apply {
-                text = label
-                setTextColor(Color.WHITE)
-                textSize = 16f
-                if (on) typeface = Typeface.DEFAULT_BOLD
-            })
+            row.addView(text)
             root.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         }
+
+        val check = android.widget.CheckBox(activity).apply {
+            text = checkLabel
+            setTextColor(Color.WHITE)
+            buttonTintList = ColorStateList.valueOf(ACCENT)
+            minHeight = dp(48)
+        }
+        root.addView(check, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        root.addView(TextView(activity).apply {
+            text = confirmLabel
+            setTextColor(0xFF06232B.toInt())
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            minHeight = dp(52)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(26).toFloat()
+                setColor(ACCENT)
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                dialog.dismiss()
+                onConfirm(chosen, check.isChecked)
+            }
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
 
         dialog.setContentView(root)
         val w = dialog.window!!

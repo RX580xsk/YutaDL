@@ -57,11 +57,12 @@ class PreviewController(
     private val activity: AppCompatActivity,
     private val input: EditText,
     private val extractUrl: (String) -> String,
-    private val onPlay: (String) -> Unit
+    private val onPlay: (String) -> Unit,
+    private val onSkip: () -> Unit
 ) {
     private class Result(val title: String, val meta: String, val duration: String, val bmp: Bitmap?)
 
-    private val box: View = activity.findViewById(R.id.previewBox)
+    private val box: android.widget.LinearLayout = activity.findViewById(R.id.previewBox)
     private val frame: FrameLayout = activity.findViewById(R.id.previewFrame)
     private val image: ImageView = activity.findViewById(R.id.previewImage)
     private val loading: ProgressBar = activity.findViewById(R.id.previewLoading)
@@ -121,7 +122,53 @@ class PreviewController(
         }
     }
 
+    private val slowPanel = android.widget.LinearLayout(activity).apply {
+        orientation = android.widget.LinearLayout.VERTICAL
+        visibility = View.GONE
+    }
+    private val slowTimer = Runnable { showSlow(R.string.preview_slow) }
+
+    private fun slowButton(label: Int, action: () -> Unit) {
+        val button = TextView(activity).apply {
+            setText(label)
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            gravity = Gravity.CENTER
+            minHeight = (44 * density).toInt()
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = 24 * density
+                setColor(0x2493D3DF)
+                setStroke((1 * density).toInt(), 0x59C8E6F0)
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+        }
+        slowPanel.addView(button, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = (8 * density).toInt() })
+    }
+
+    private fun showSlow(message: Int) {
+        metaView.setText(message)
+        metaView.visibility = View.VISIBLE
+        slowPanel.visibility = View.VISIBLE
+    }
+
+    private fun hideSlow() {
+        handler.removeCallbacks(slowTimer)
+        slowPanel.visibility = View.GONE
+    }
+
+    private fun dismiss() {
+        job?.cancel()
+        hideSlow()
+        box.visibility = View.GONE
+    }
+
     init {
+        box.addView(slowPanel, android.widget.LinearLayout.LayoutParams(-1, -2))
+        slowButton(R.string.preview_retry) { fetch(lastUrl) }
+        slowButton(R.string.btn_cancel) { dismiss() }
+        slowButton(R.string.preview_skip) { dismiss(); onSkip() }
         val size = (60 * density).toInt()
         image.scaleType = ImageView.ScaleType.FIT_CENTER   // capa inteira, sem ampliar/cortar
         image.setBackgroundColor(Color.TRANSPARENT)
@@ -175,6 +222,7 @@ class PreviewController(
         if (!url.startsWith("http")) {
             stopInline()
             job?.cancel()
+            hideSlow()
             lastUrl = ""
             box.visibility = View.GONE
             return
@@ -190,21 +238,25 @@ class PreviewController(
 
     private fun fetch(url: String) {
         job?.cancel()
+        hideSlow()
         val cached = cache.get(url)
         if (cached != null) {
             show(cached)
             return
         }
         showLoading()
+        handler.postDelayed(slowTimer, 12_000)
         job = activity.lifecycleScope.launch {
             var fullDone = false
             var shownAny = false
+            var fast: Result? = null
 
             // caminho rápido (YouTube / TikTok): aparece em ~0,3 s
             launch {
                 val r = withContext(Dispatchers.IO) { fastPath(url) }
                 if (r != null && url == lastUrl && !fullDone) {
                     shownAny = true
+                    fast = r
                     show(r)
                 }
             }
@@ -215,11 +267,21 @@ class PreviewController(
             fullDone = true
             if (url != lastUrl) return@launch
             if (full != null) {
-                val complete = Result(full.title, full.meta, full.duration, full.bmp ?: currentBitmap)
+                // o que já apareceu na tela não muda; o yt-dlp só completa o que faltou
+                val placeholders = listOf(
+                    activity.getString(R.string.preview_default_video),
+                    activity.getString(R.string.preview_default_tiktok)
+                )
+                val title = fast?.title?.takeIf { it.isNotBlank() && it !in placeholders } ?: full.title
+                val meta = fast?.meta?.takeIf { it.isNotBlank() } ?: full.meta
+                val complete = Result(title, meta, full.duration.ifBlank { fast?.duration.orEmpty() }, full.bmp ?: currentBitmap)
                 cache.put(url, complete)
                 show(complete)
             } else if (!shownAny) {
-                box.visibility = View.GONE
+                handler.removeCallbacks(slowTimer)
+                loading.visibility = View.GONE
+                titleView.setText(R.string.preview_failed)
+                showSlow(R.string.preview_failed_hint)
             }
         }
     }
@@ -244,6 +306,7 @@ class PreviewController(
     }
 
     private fun show(r: Result) {
+        hideSlow()
         playButton.visibility = View.VISIBLE
         box.visibility = View.VISIBLE
         titleView.text = r.title

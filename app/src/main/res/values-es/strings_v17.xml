@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="link_needed">Pega un enlace para activar el botón.</string>
+    <string name="link_invalid">Esto no parece un enlace. Copia la dirección del video y pégala otra vez.</string>
+    <string name="action_paste_search">Pegar enlace y buscar</string>
+    <string name="action_paste_link">Pegar un enlace</string>
+    <string name="action_open">Abrir</string>
+    <string name="action_share">Compartir</string>
+    <string name="action_another">Descargar otro video</string>
+    <string name="action_open_folder">Abrir carpeta</string>
+    <string name="action_redownload">Descargar de nuevo</string>
+    <string name="cd_more">Más acciones</string>
+    <string name="search_history">Buscar en el historial</string>
+    <string name="search_empty">No se encontró nada.</string>
+    <string name="status_finishing">Finalizando…</string>
+    <string name="preview_slow">Está tardando más de lo normal.</string>
+    <string name="preview_retry">Reintentar</string>
+    <string name="preview_skip">Descargar sin vista previa</string>
+    <string name="preview_failed">No se pudo cargar la vista previa</string>
+    <string name="preview_failed_hint">Reintenta o descarga sin ella.</string>
+    <string name="format_this_video">Para este video.</string>
+    <string name="format_default">Usar como predeterminado en las próximas descargas</string>
+    <string name="btn_confirm">Confirmar</string>
+    <string name="busy_wait">Espera a que termine la tarea actual.</string>
+    <string name="action_another_audio">Descargar otro audio</string>
+    <string name="action_another_image">Descargar otra imagen</string>
+    <string name="action_another_photos">Descargar otras fotos</string>
+    <string name="progress_only">%1$d%%</string>
+    <string name="progress_eta_s">%1$d%% · quedan ≈ %2$d s</string>
+    <string name="progress_eta_min">%1$d%% · quedan ≈ %2$d min %3$d s</string>
+</resources>

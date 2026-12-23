@@ -145,7 +145,7 @@ class GlassSurface(private val view: ViewGroup, cornerPx: Float = 0f) {
         // escurecimento leve, um pouco mais forte embaixo (dá peso ao card)
         tintPaint.shader = LinearGradient(
             0f, 0f, 0f, hf,
-            Color.argb(88, 6, 12, 18), Color.argb(122, 4, 9, 14),
+            Color.argb(132, 6, 12, 18), Color.argb(166, 4, 9, 14),
             Shader.TileMode.CLAMP
         )
 

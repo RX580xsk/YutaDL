@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="link_needed">Cole um link para liberar o botão.</string>
+    <string name="link_invalid">Isso não parece um link. Copie o endereço do vídeo e cole de novo.</string>
+    <string name="action_paste_search">Colar link e buscar</string>
+    <string name="action_paste_link">Colar um link</string>
+    <string name="action_open">Abrir</string>
+    <string name="action_share">Compartilhar</string>
+    <string name="action_another">Baixar outro vídeo</string>
+    <string name="action_open_folder">Abrir pasta</string>
+    <string name="action_redownload">Baixar de novo</string>
+    <string name="cd_more">Mais ações</string>
+    <string name="search_history">Buscar no histórico</string>
+    <string name="search_empty">Nada encontrado.</string>
+    <string name="status_finishing">Finalizando…</string>
+    <string name="preview_slow">Está demorando mais que o normal.</string>
+    <string name="preview_retry">Tentar novamente</string>
+    <string name="preview_skip">Baixar sem prévia</string>
+    <string name="preview_failed">Não deu para carregar a prévia</string>
+    <string name="preview_failed_hint">Tente de novo ou baixe sem ela.</string>
+    <string name="format_this_video">Para este vídeo.</string>
+    <string name="format_default">Usar como padrão nos próximos downloads</string>
+    <string name="btn_confirm">Confirmar</string>
+    <string name="busy_wait">Espere a tarefa atual terminar.</string>
+    <string name="action_another_audio">Baixar outro áudio</string>
+    <string name="action_another_image">Baixar outra imagem</string>
+    <string name="action_another_photos">Baixar outras fotos</string>
+    <string name="progress_only">%1$d%%</string>
+    <string name="progress_eta_s">%1$d%% · restam ≈ %2$d s</string>
+    <string name="progress_eta_min">%1$d%% · restam ≈ %2$d min %3$d s</string>
+</resources>
