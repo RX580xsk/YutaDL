@@ -1,6 +1,5 @@
 package com.videodl.app
 
-import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -15,15 +14,12 @@ class VideoPlayer(private val activity: AppCompatActivity) {
 
     /** Abre o vídeo baixado perguntando qual app usar. */
     fun openLocal(uri: Uri, title: String) {
+        val mime = activity.contentResolver.getType(uri) ?: "video/*"
         val view = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, activity.contentResolver.getType(uri) ?: "video/*")
+            .setDataAndType(uri, mime)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        val chooser = Intent.createChooser(view, title).apply {
-            clipData = ClipData.newRawUri("", uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
         try {
-            activity.startActivity(chooser)
+            activity.startActivity(NativePlayer.target(activity, view, mime))
         } catch (e: Exception) {
             Toast.makeText(activity, R.string.toast_cant_open_file, Toast.LENGTH_SHORT).show()
         }

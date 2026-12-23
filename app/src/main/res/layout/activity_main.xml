@@ -52,6 +52,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
+                android:animateLayoutChanges="true"
                 android:orientation="vertical"
                 android:padding="18dp">
 
@@ -209,7 +210,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
                     android:textColor="#C5CDCF"
-                    android:visibility="gone" />
+                    android:minHeight="20dp" />
 
                 <LinearLayout
                     android:id="@+id/resultActions"
@@ -283,21 +284,13 @@
 
                 <TextView
                     android:id="@+id/linkHint"
+                    android:text="@string/link_invalid"
+                    android:textColor="#FFB4AB"
+                    android:visibility="gone"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:textSize="13sp" />
-                <Button
-                    android:id="@+id/pasteSearchBtn"
-                    android:layout_width="match_parent"
-                    android:layout_height="52dp"
-                    android:backgroundTint="#2493D3DF"
-                    android:textColor="#FFFFFF"
-                    android:text="@string/action_paste_search"
-                    android:textAllCaps="false"
-                    android:textSize="13sp"
-                    android:layout_marginTop="8dp"
-                    app:cornerRadius="26dp" />
             </com.videodl.app.GlassCard>
         <LinearLayout
             android:layout_width="match_parent"
@@ -602,7 +595,11 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:backgroundTint="@color/accent"
+                android:background="@drawable/bg_search"
+                android:drawableStart="@drawable/ic_search"
+                android:drawablePadding="10dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
                 android:hint="@string/search_history"
                 android:imeOptions="actionSearch"
                 android:importantForAutofill="no"

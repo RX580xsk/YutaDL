@@ -28,4 +28,9 @@
     <string name="progress_only">%1$d%%</string>
     <string name="progress_eta_s">%1$d%% · ≈ %2$d s left</string>
     <string name="progress_eta_min">%1$d%% · ≈ %2$d min %3$d s left</string>
+    <string name="notif_channel">Downloads</string>
+    <string name="notif_downloading">Downloading</string>
+    <string name="notif_done">Download complete</string>
+    <string name="notif_failed">Download failed</string>
+    <string name="status_cancelled">Download cancelled.</string>
 </resources>

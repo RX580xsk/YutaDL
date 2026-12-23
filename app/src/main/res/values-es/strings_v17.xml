@@ -28,4 +28,9 @@
     <string name="progress_only">%1$d%%</string>
     <string name="progress_eta_s">%1$d%% · quedan ≈ %2$d s</string>
     <string name="progress_eta_min">%1$d%% · quedan ≈ %2$d min %3$d s</string>
+    <string name="notif_channel">Descargas</string>
+    <string name="notif_downloading">Descargando</string>
+    <string name="notif_done">Descarga completada</string>
+    <string name="notif_failed">Falló la descarga</string>
+    <string name="status_cancelled">Descarga cancelada.</string>
 </resources>
