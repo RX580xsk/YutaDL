@@ -190,7 +190,7 @@ class AuroraDrawable(private val context: Context) : Drawable(), Animatable {
 
         val base = min(w, h)
         val twoPi = (2.0 * PI).toFloat()
-        val tabShift = tabPos / 3f
+        val tabShift = tabPos / 2f
         for (b in blobs) {
             val dx = b.ampX * sin(twoPi * b.freqX * phase) - b.tabDepth * tabShift
             val dy = b.ampY * sin(twoPi * b.freqY * phase)

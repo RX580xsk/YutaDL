@@ -17,6 +17,10 @@ import android.provider.MediaStore
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
+import androidx.core.content.ContextCompat
+import android.widget.ImageButton
+import android.text.TextWatcher
+import android.text.Editable
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
@@ -62,6 +66,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var lens: GlassLens
     private lateinit var preview: PreviewController
     private var tabW = 0
+    private var lensW = 0
     private lateinit var tabs: List<ViewGroup>
     private lateinit var pages: List<View>
 
@@ -69,6 +74,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btn: Button
     private lateinit var progress: ProgressBar
     private lateinit var status: TextView
+    private lateinit var pasteBtn: ImageButton
+    private lateinit var platformBadge: TextView
+    private lateinit var formatPill: TextView
+    private lateinit var howCard: View
+    private lateinit var howTitle: View
+    private lateinit var howSub: View
+    private lateinit var howSteps: View
+    private lateinit var howChevron: View
+    private lateinit var howCollapsed: View
+    private var howOpen = true
     private lateinit var historyList: LinearLayout
     private lateinit var historyEmpty: TextView
     private lateinit var versionText: TextView
@@ -101,16 +116,25 @@ class MainActivity : AppCompatActivity() {
         scene = findViewById(R.id.scene)
         lens = findViewById(R.id.lens)
         pages = listOf(
-            findViewById(R.id.pageHome), findViewById(R.id.pageHistory),
-            findViewById(R.id.pageFormat), findViewById(R.id.pageSettings)
+            findViewById(R.id.pageHome), findViewById(R.id.pageHistory), findViewById(R.id.pageSettings)
         )
-        tabs = listOf(R.id.tab0, R.id.tab1, R.id.tab2, R.id.tab3).map { findViewById<ViewGroup>(it) }
+        // Início, Histórico, Ajustes (o Formato virou um botão no card da tela Início)
+        tabs = listOf(R.id.tab0, R.id.tab1, R.id.tab3).map { findViewById<ViewGroup>(it) }
 
         urlInput = findViewById(R.id.urlInput)
         btn = findViewById(R.id.downloadBtn)
         progress = findViewById(R.id.progress)
         status = findViewById(R.id.status)
         status.setOnClickListener { showDetails() }
+        pasteBtn = findViewById(R.id.pasteBtn)
+        platformBadge = findViewById(R.id.platformBadge)
+        formatPill = findViewById(R.id.formatPill)
+        howCard = findViewById(R.id.howCard)
+        howTitle = findViewById(R.id.howTitle)
+        howSub = findViewById(R.id.howSub)
+        howSteps = findViewById(R.id.howSteps)
+        howChevron = findViewById(R.id.howChevron)
+        howCollapsed = findViewById(R.id.howCollapsed)
         historyList = findViewById(R.id.historyList)
         historyEmpty = findViewById(R.id.historyEmpty)
         versionText = findViewById(R.id.versionText)
@@ -189,11 +213,11 @@ class MainActivity : AppCompatActivity() {
             TutorialStep(R.drawable.ic_step_share, getString(R.string.tut_share_title),
                 getString(R.string.tut_share_body), 0),
             TutorialStep(R.drawable.ic_video, getString(R.string.tut_format_title),
-                getString(R.string.tut_format_body), 2),
+                getString(R.string.tut_format_body), 0),
             TutorialStep(R.drawable.ic_history, getString(R.string.tut_history_title),
                 getString(R.string.tut_history_body), 1),
             TutorialStep(R.drawable.ic_settings, getString(R.string.tut_update_title),
-                getString(R.string.tut_update_body), 3)
+                getString(R.string.tut_update_body), 2)
         )
         val overlay = TutorialOverlay(this, steps,
             onStepShown = { tab -> select(tab, true) },
@@ -256,8 +280,9 @@ class MainActivity : AppCompatActivity() {
         tabs.forEachIndexed { i, t -> t.setOnClickListener { select(i, true) } }
         nav.doOnLayout {
             val pad = dp(6)
-            tabW = (nav.width - 2 * pad) / 4
-            lens.setRest(tabW.toFloat(), (nav.height - 2 * pad).toFloat(), dp(32))
+            tabW = (nav.width - 2 * pad) / 3
+            lensW = minOf(tabW, dp(108))
+            lens.setRest(lensW.toFloat(), (nav.height - 2 * pad).toFloat(), dp(32))
             syncLens()
             select(current, false)
         }
@@ -270,7 +295,7 @@ class MainActivity : AppCompatActivity() {
         val navLp = nav.layoutParams as FrameLayout.LayoutParams
         val lp = lens.layoutParams as FrameLayout.LayoutParams
         lp.gravity = Gravity.BOTTOM or Gravity.START
-        lp.width = tabW + 2 * ext
+        lp.width = lensW + 2 * ext
         lp.height = nav.height + 2 * ext
         lp.marginStart = navLp.marginStart + dp(6) - ext
         lp.bottomMargin = navLp.bottomMargin - ext
@@ -299,7 +324,7 @@ class MainActivity : AppCompatActivity() {
             (t.getChildAt(1) as TextView).setTextColor(color)
         }
 
-        val targetX = (i * tabW).toFloat()
+        val targetX = (i * tabW + (tabW - lensW) / 2).toFloat()
         if (moved) {
             lens.animateTo(targetX)
             nav.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -321,7 +346,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (i == 1) refreshHistory()
-        if (i == 3) refreshVersion()
+        if (i == 2) refreshVersion()
     }
 
     // ---------- início ----------
@@ -329,6 +354,7 @@ class MainActivity : AppCompatActivity() {
     private fun setupHome() {
         btn.isEnabled = false
         status.setText(R.string.status_starting)
+        setupHomeExtras()
         btn.setOnClickListener {
             val url = extractUrl(urlInput.text.toString())
             if (url.isBlank()) {
@@ -359,7 +385,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             ready = ok
-            btn.isEnabled = ok && !downloading
+            updateButton()
             if (ok) {
                 val last = prefs.getLong("lastUpdate", 0L)
                 val switchChannel = prefs.getString("ch", "") != "nightly"
@@ -368,10 +394,10 @@ class MainActivity : AppCompatActivity() {
                     btn.isEnabled = false
                     status.setText(R.string.status_updating_once)
                     withContext(Dispatchers.IO) { updateNow() }
-                    btn.isEnabled = !downloading
+                    updateButton()
                 }
                 preview.engineReady()
-                status.setText(R.string.status_ready)
+                status.text = ""
                 if (!switchChannel && System.currentTimeMillis() - last > 24L * 60 * 60 * 1000) {
                     // espera um pouco: não disputa rede nem o yt-dlp com a primeira prévia
                     lifecycleScope.launch {
@@ -387,11 +413,14 @@ class MainActivity : AppCompatActivity() {
         if (!ready || downloading) return
         downloading = true
         btn.isEnabled = false
+        setBtnBusy(true)
+        btn.setText(R.string.btn_downloading)
         progress.progress = 0
         status.setText(R.string.status_downloading)
         val fmt = prefs.getInt("fmt", 0)
 
         lifecycleScope.launch {
+            var saved = false
             val msg = withContext(Dispatchers.IO) {
                 synchronized(detail) { detail.setLength(0) }
                 try {
@@ -477,6 +506,7 @@ class MainActivity : AppCompatActivity() {
                         val uri = saveToDownloads(f, m)
                         addHistory(f.name, uri.toString(), m)
                     }
+                    saved = true
                     if (toSave.size == 1) getString(R.string.saved_one, toSave[0].name)
                     else resources.getQuantityString(R.plurals.saved_photos, toSave.size, toSave.size)
                 } catch (e: Exception) {
@@ -486,7 +516,9 @@ class MainActivity : AppCompatActivity() {
             }
             status.text = msg
             downloading = false
-            btn.isEnabled = ready
+            setBtnBusy(false)
+            updateButton()
+            if (saved && howOpen) setHowOpen(false, true) // depois do 1º download o guia recolhe
         }
     }
 
@@ -594,7 +626,7 @@ class MainActivity : AppCompatActivity() {
             val v = p.toInt().coerceIn(0, 100)
             if (v != last) {
                 last = v
-                progress.post { progress.progress = v }
+                progress.post { setProgressUi(v) }
             }
         }
     }
@@ -675,7 +707,7 @@ class MainActivity : AppCompatActivity() {
                         val p = (sum * 100 / total).toInt()
                         if (p != last) {
                             last = p
-                            progress.post { progress.progress = p }
+                            progress.post { setProgressUi(p) }
                         }
                     }
                 }
@@ -1059,22 +1091,121 @@ class MainActivity : AppCompatActivity() {
     // ---------- formato ----------
 
     private fun setupFormat() {
-        val rg = findViewById<RadioGroup>(R.id.formatGroup)
-        rg.check(
+        updateFormatPill()
+        formatPill.setOnClickListener {
+            GlassDialog.showChoice(
+                activity = this,
+                title = getString(R.string.nav_format),
+                subtitle = getString(R.string.format_hint),
+                options = listOf(
+                    getString(R.string.fmt_best), getString(R.string.fmt_720), getString(R.string.fmt_mp3)
+                ),
+                selected = prefs.getInt("fmt", 0)
+            ) { i ->
+                prefs.edit().putInt("fmt", i).apply()
+                updateFormatPill()
+            }
+        }
+    }
+
+    private fun updateFormatPill() {
+        formatPill.setText(
             when (prefs.getInt("fmt", 0)) {
-                1 -> R.id.fmt720
-                2 -> R.id.fmtMp3
-                else -> R.id.fmtBest
+                1 -> R.string.fmt_pill_720
+                2 -> R.string.fmt_pill_mp3
+                else -> R.string.fmt_pill_best
             }
         )
-        rg.setOnCheckedChangeListener { _, id ->
-            val v = when (id) {
-                R.id.fmt720 -> 1
-                R.id.fmtMp3 -> 2
-                else -> 0
-            }
-            prefs.edit().putInt("fmt", v).apply()
+    }
+
+    // ---------- tela Início: colar/limpar, plataforma, botão e guia ----------
+
+    private fun setupHomeExtras() {
+        urlInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) = onUrlChanged()
+        })
+        pasteBtn.setOnClickListener {
+            if (urlInput.text.isNullOrBlank()) pasteFromClipboard() else urlInput.text.clear()
         }
+        // "Pronto." e afins só aparecem quando há algo a dizer
+        status.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                status.visibility = if (s.isNullOrEmpty()) View.GONE else View.VISIBLE
+            }
+        })
+        status.visibility = if (status.text.isNullOrEmpty()) View.GONE else View.VISIBLE
+        howOpen = prefs.getBoolean("howOpen", true)
+        setHowOpen(howOpen, false)
+        howCard.setOnClickListener { setHowOpen(!howOpen, true) }
+        onUrlChanged()
+    }
+
+    private fun pasteFromClipboard() {
+        val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        val clip = cm.primaryClip
+        val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(this)?.toString() else null
+        if (text.isNullOrBlank()) {
+            Toast.makeText(this, R.string.clipboard_empty, Toast.LENGTH_SHORT).show()
+        } else {
+            urlInput.setText(extractUrl(text))
+            urlInput.setSelection(urlInput.text.length)
+        }
+    }
+
+    private fun onUrlChanged() {
+        val has = !urlInput.text.isNullOrBlank()
+        pasteBtn.setImageResource(if (has) R.drawable.ic_clear else R.drawable.ic_paste)
+        pasteBtn.contentDescription = getString(if (has) R.string.cd_clear else R.string.cd_paste)
+        val url = extractUrl(urlInput.text.toString())
+        val name = if (has && url.startsWith("http", ignoreCase = true)) platformOf(url) else null
+        platformBadge.visibility = if (name == null) View.GONE else View.VISIBLE
+        if (name != null) platformBadge.text = name
+        updateButton()
+    }
+
+    private fun platformOf(url: String): String? = when {
+        isYoutube(url) -> "YouTube"
+        isTiktok(url) -> "TikTok"
+        Regex("(instagram\\.com|instagr\\.am)", RegexOption.IGNORE_CASE).containsMatchIn(url) -> "Instagram"
+        Regex("(facebook\\.com|fb\\.watch|fb\\.com)", RegexOption.IGNORE_CASE).containsMatchIn(url) -> "Facebook"
+        else -> null
+    }
+
+    /** Baixar só fica ativo com o motor pronto, sem download em andamento e com algo no campo. */
+    private fun updateButton() {
+        btn.isEnabled = ready && !downloading && !urlInput.text.isNullOrBlank()
+    }
+
+    private fun setBtnBusy(busy: Boolean) {
+        if (busy) {
+            btn.backgroundTintList = ColorStateList.valueOf(Color.argb(235, 166, 225, 233))
+            btn.setTextColor(Color.parseColor("#062429"))
+        } else {
+            btn.backgroundTintList = ContextCompat.getColorStateList(this, R.color.btn_download_tint)
+            btn.setTextColor(ContextCompat.getColorStateList(this, R.color.btn_download_text))
+            btn.setText(R.string.btn_download)
+        }
+    }
+
+    private fun setProgressUi(v: Int) {
+        progress.progress = v
+        if (downloading && v > 0) btn.text = getString(R.string.btn_downloading_pct, v)
+    }
+
+    private fun setHowOpen(open: Boolean, userAction: Boolean) {
+        howOpen = open
+        if (userAction) prefs.edit().putBoolean("howOpen", open).apply()
+        listOf(howTitle, howSub, howSteps, howChevron).forEach { it.visibility = if (open) View.VISIBLE else View.GONE }
+        howCollapsed.visibility = if (open) View.GONE else View.VISIBLE
+        if (userAction) {
+            howCard.alpha = 0f
+            howCard.animate().alpha(1f).setDuration(160).start()
+        }
+        content.invalidate()
     }
 
     // ---------- ajustes ----------
@@ -1109,7 +1240,7 @@ class MainActivity : AppCompatActivity() {
                 settingsStatus.text = if (err == null) getString(R.string.settings_updated) else getString(R.string.settings_update_failed, err)
                 updateBtn.isEnabled = true
             }
-            if (current == 3) refreshVersion()
+            if (current == 2) refreshVersion()
         }
     }
 }

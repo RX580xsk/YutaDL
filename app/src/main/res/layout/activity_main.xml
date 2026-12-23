@@ -55,8 +55,12 @@
                 android:orientation="vertical"
                 android:padding="18dp">
 
-                <EditText
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+                    <EditText
                     android:id="@+id/urlInput"
+                        android:paddingEnd="48dp"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:backgroundTint="@color/accent"
@@ -66,6 +70,50 @@
                     android:minHeight="48dp"
                     android:textColor="#FFFFFF"
                     android:textColorHint="#7F9096" />
+                    <ImageButton
+                        android:id="@+id/pasteBtn"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:layout_gravity="end|center_vertical"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/cd_paste"
+                        android:src="@drawable/ic_paste"
+                        android:tint="@color/accent" />
+                </FrameLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <TextView
+                        android:id="@+id/platformBadge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="44dp"
+                        android:layout_marginEnd="8dp"
+                        android:background="@drawable/bg_chip_accent"
+                        android:gravity="center"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:textColor="#A6E1E9"
+                        android:textSize="13sp"
+                        android:visibility="gone" />
+                    <TextView
+                        android:id="@+id/formatPill"
+                        android:layout_width="wrap_content"
+                        android:layout_height="44dp"
+                        android:background="@drawable/bg_chip"
+                        android:clickable="true"
+                        android:drawableEnd="@drawable/ic_chevron_down"
+                        android:drawablePadding="2dp"
+                        android:drawableTint="#DCEBEE"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="6dp"
+                        android:textColor="#DCEBEE"
+                        android:textSize="13sp" />
+                </LinearLayout>
 
                 <LinearLayout
                     android:id="@+id/previewBox"
@@ -138,9 +186,9 @@
                     android:layout_width="match_parent"
                     android:layout_height="56dp"
                     android:layout_marginTop="16dp"
-                    android:backgroundTint="@color/accent"
+                    android:backgroundTint="@color/btn_download_tint"
                     android:text="@string/btn_download"
-                    android:textColor="#062429"
+                    android:textColor="@color/btn_download_text"
                     android:textSize="16sp"
                     app:cornerRadius="28dp" />
 
@@ -148,125 +196,103 @@
                     android:id="@+id/progress"
                     style="?android:attr/progressBarStyleHorizontal"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="18dp"
+                    android:layout_height="8dp"
+                    android:layout_marginTop="14dp"
                     android:max="100"
-                    android:progressTint="@color/accent" />
+                    android:maxHeight="8dp"
+                    android:minHeight="8dp"
+                    android:progressDrawable="@drawable/bg_progress_glass" />
 
                 <TextView
                     android:id="@+id/status"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="@string/status_ready"
-                    android:textColor="#C5CDCF" />
+                    android:textColor="#C5CDCF"
+                    android:visibility="gone" />
             </com.videodl.app.GlassCard>
-
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
+            android:layout_marginStart="4dp"
+            android:layout_marginTop="20dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
-            <LinearLayout
-                android:layout_width="0dp"
+            <TextView
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center_horizontal"
-                android:orientation="vertical">
-                <ImageView
-                    android:layout_width="52dp"
-                    android:layout_height="52dp"
-                    android:background="@drawable/bg_plat_ig"
-                    android:contentDescription="Instagram"
-                    android:padding="13dp"
-                    android:src="@drawable/ic_g_instagram" />
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Instagram"
-                    android:textColor="#E4EAEB"
-                    android:textSize="13sp" />
-            </LinearLayout>
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center_horizontal"
-                android:orientation="vertical">
-                <ImageView
-                    android:layout_width="52dp"
-                    android:layout_height="52dp"
-                    android:background="@drawable/bg_plat_tt"
-                    android:contentDescription="TikTok"
-                    android:padding="13dp"
-                    android:src="@drawable/ic_g_tiktok" />
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="TikTok"
-                    android:textColor="#E4EAEB"
-                    android:textSize="13sp" />
-            </LinearLayout>
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center_horizontal"
-                android:orientation="vertical">
-                <ImageView
-                    android:layout_width="52dp"
-                    android:layout_height="52dp"
-                    android:background="@drawable/bg_plat_yt"
-                    android:contentDescription="YouTube"
-                    android:padding="13dp"
-                    android:src="@drawable/ic_g_youtube" />
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="YouTube"
-                    android:textColor="#E4EAEB"
-                    android:textSize="13sp" />
-            </LinearLayout>
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center_horizontal"
-                android:orientation="vertical">
-                <ImageView
-                    android:layout_width="52dp"
-                    android:layout_height="52dp"
-                    android:background="@drawable/bg_plat_fb"
-                    android:contentDescription="Facebook"
-                    android:padding="13dp"
-                    android:src="@drawable/ic_g_facebook" />
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Facebook"
-                    android:textColor="#E4EAEB"
-                    android:textSize="13sp" />
-            </LinearLayout>
+                android:layout_marginEnd="10dp"
+                android:text="@string/works_with"
+                android:textColor="#9FB0B4"
+                android:textSize="12sp" />
+            <ImageView
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginEnd="8dp"
+                android:alpha="0.8"
+                android:background="@drawable/bg_plat_ig"
+                android:contentDescription="Instagram"
+                android:padding="7dp"
+                android:src="@drawable/ic_g_instagram" />
+            <ImageView
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginEnd="8dp"
+                android:alpha="0.8"
+                android:background="@drawable/bg_plat_tt"
+                android:contentDescription="TikTok"
+                android:padding="7dp"
+                android:src="@drawable/ic_g_tiktok" />
+            <ImageView
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginEnd="8dp"
+                android:alpha="0.8"
+                android:background="@drawable/bg_plat_yt"
+                android:contentDescription="YouTube"
+                android:padding="7dp"
+                android:src="@drawable/ic_g_youtube" />
+            <ImageView
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginEnd="8dp"
+                android:alpha="0.8"
+                android:background="@drawable/bg_plat_fb"
+                android:contentDescription="Facebook"
+                android:padding="7dp"
+                android:src="@drawable/ic_g_facebook" />
         </LinearLayout>
-
         <com.videodl.app.GlassCard
+            android:id="@+id/howCard"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="@string/cd_howto_toggle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="16dp"
             android:orientation="vertical"
-            android:padding="20dp">
+            android:padding="16dp">
+            <TextView
+                android:id="@+id/howCollapsed"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:drawableEnd="@drawable/ic_chevron_down"
+                android:drawableTint="@color/accent"
+                android:gravity="center_vertical"
+                android:minHeight="48dp"
+                android:text="@string/howto_collapsed"
+                android:textColor="#E4EAEB"
+                android:textSize="13sp"
+                android:visibility="gone" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_horizontal"
+                android:id="@+id/howTitle"
                 android:text="@string/howto_title"
                 android:textColor="#FFFFFF"
-                android:textSize="19sp"
+                android:textSize="17sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -274,6 +300,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:gravity="center_horizontal"
+                android:id="@+id/howSub"
                 android:text="@string/howto_sub"
                 android:textColor="#8FA0A5"
                 android:textSize="14sp" />
@@ -281,7 +308,8 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="22dp"
+                android:id="@+id/howSteps"
+                android:layout_marginTop="14dp"
                 android:orientation="horizontal">
             <LinearLayout
                 android:layout_width="0dp"
@@ -290,11 +318,11 @@
                 android:gravity="center_horizontal"
                 android:orientation="vertical">
                 <ImageView
-                    android:layout_width="56dp"
-                    android:layout_height="56dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="@drawable/bg_step"
                     android:importantForAccessibility="no"
-                    android:padding="15dp"
+                    android:padding="12dp"
                     android:src="@drawable/ic_step_share"
                     android:tint="@color/accent" />
                 <TextView
@@ -308,7 +336,7 @@
             </LinearLayout>
             <ImageView
                 android:layout_width="22dp"
-                android:layout_height="56dp"
+                android:layout_height="48dp"
                 android:alpha="0.55"
                 android:importantForAccessibility="no"
                 android:scaleType="center"
@@ -321,11 +349,11 @@
                 android:gravity="center_horizontal"
                 android:orientation="vertical">
                 <ImageView
-                    android:layout_width="56dp"
-                    android:layout_height="56dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="@drawable/bg_step"
                     android:importantForAccessibility="no"
-                    android:padding="15dp"
+                    android:padding="12dp"
                     android:src="@drawable/ic_step_link"
                     android:tint="@color/accent" />
                 <TextView
@@ -339,7 +367,7 @@
             </LinearLayout>
             <ImageView
                 android:layout_width="22dp"
-                android:layout_height="56dp"
+                android:layout_height="48dp"
                 android:alpha="0.55"
                 android:importantForAccessibility="no"
                 android:scaleType="center"
@@ -352,11 +380,11 @@
                 android:gravity="center_horizontal"
                 android:orientation="vertical">
                 <ImageView
-                    android:layout_width="56dp"
-                    android:layout_height="56dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="@drawable/bg_step"
                     android:importantForAccessibility="no"
-                    android:padding="15dp"
+                    android:padding="12dp"
                     android:src="@drawable/ic_step_download"
                     android:tint="@color/accent" />
                 <TextView
@@ -369,6 +397,17 @@
                     android:textSize="13sp" />
             </LinearLayout>
             </LinearLayout>
+        
+            <ImageView
+                android:id="@+id/howChevron"
+                android:layout_width="match_parent"
+                android:layout_height="24dp"
+                android:layout_marginTop="6dp"
+                android:alpha="0.6"
+                android:importantForAccessibility="no"
+                android:scaleType="center"
+                android:src="@drawable/ic_chevron_up"
+                android:tint="@color/accent" />
         </com.videodl.app.GlassCard>
         </LinearLayout>
         </com.videodl.app.StretchScrollView>
@@ -500,75 +539,6 @@
                     android:textColor="#7F9096" />
             </FrameLayout>
         </LinearLayout>
-
-        <!-- FORMATO -->
-        <com.videodl.app.StretchScrollView
-            android:id="@+id/pageFormat"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipToPadding="false"
-            android:fillViewport="true"
-            android:overScrollMode="always"
-            android:paddingBottom="112dp"
-            android:visibility="gone">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="24dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/nav_format"
-                android:textColor="#FFFFFF"
-                android:textSize="30sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="@string/format_hint"
-                android:textColor="#9FB0B4"
-                android:textSize="14sp" />
-
-            <com.videodl.app.GlassRadioGroup
-                android:id="@+id/formatGroup"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:orientation="vertical"
-                android:padding="14dp">
-
-                <RadioButton
-                    android:id="@+id/fmtBest"
-                    android:layout_width="match_parent"
-                    android:layout_height="52dp"
-                    android:buttonTint="@color/accent"
-                    android:text="@string/fmt_best"
-                    android:textColor="#FFFFFF" />
-
-                <RadioButton
-                    android:id="@+id/fmt720"
-                    android:layout_width="match_parent"
-                    android:layout_height="52dp"
-                    android:buttonTint="@color/accent"
-                    android:text="@string/fmt_720"
-                    android:textColor="#FFFFFF" />
-
-                <RadioButton
-                    android:id="@+id/fmtMp3"
-                    android:layout_width="match_parent"
-                    android:layout_height="52dp"
-                    android:buttonTint="@color/accent"
-                    android:text="@string/fmt_mp3"
-                    android:textColor="#FFFFFF" />
-            </com.videodl.app.GlassRadioGroup>
-        </LinearLayout>
-        </com.videodl.app.StretchScrollView>
 
         <!-- AJUSTES -->
         <com.videodl.app.StretchScrollView
@@ -910,7 +880,7 @@
         android:layout_gravity="bottom"
         android:layout_marginStart="20dp"
         android:layout_marginEnd="20dp"
-        android:layout_marginBottom="16dp">
+        android:layout_marginBottom="24dp">
 
 
         <LinearLayout
@@ -959,27 +929,6 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="3dp"
                     android:text="@string/nav_history"
-                    android:textSize="12sp" />
-            </LinearLayout>
-            <LinearLayout
-                android:id="@+id/tab2"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:orientation="vertical"
-                android:gravity="center"
-                android:clickable="true"
-                android:focusable="true">
-                <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:src="@drawable/ic_video"
-                    android:importantForAccessibility="no" />
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
-                    android:text="@string/nav_format"
                     android:textSize="12sp" />
             </LinearLayout>
             <LinearLayout

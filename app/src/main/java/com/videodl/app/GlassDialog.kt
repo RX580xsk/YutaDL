@@ -17,6 +17,7 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.text.SpannableString
@@ -183,6 +184,103 @@ object GlassDialog {
         w.setWindowAnimations(android.R.style.Animation_Dialog)
         if (blurOk && Build.VERSION.SDK_INT >= 31) applyBlur(w, dp(40), dp(12))
 
+        dialog.show()
+        return dialog
+    }
+
+    /** Painel de vidro com uma lista de opções (uma escolhida), colado embaixo da tela. */
+    fun showChoice(
+        activity: Activity,
+        title: CharSequence,
+        subtitle: CharSequence?,
+        options: List<CharSequence>,
+        selected: Int,
+        onSelect: (Int) -> Unit
+    ): Dialog {
+        val density = activity.resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+
+        val dialog = Dialog(activity, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar)
+        val blurOk = Build.VERSION.SDK_INT >= 31 && crossWindowBlurEnabled(activity)
+
+        val root = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(20), dp(20), dp(20))
+        }
+        root.addView(TextView(activity).apply {
+            text = title
+            setTextColor(Color.WHITE)
+            textSize = 22f
+            typeface = Typeface.DEFAULT_BOLD
+        })
+        if (subtitle != null) {
+            root.addView(TextView(activity).apply {
+                text = subtitle
+                setTextColor(0xFFC5CDCF.toInt())
+                textSize = 14f
+            }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(2) })
+        }
+
+        options.forEachIndexed { i, label ->
+            val on = i == selected
+            val ring = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setStroke(dp(2), if (on) ACCENT else 0xFFA9C1C5.toInt())
+            }
+            val radioBg: android.graphics.drawable.Drawable = if (on) {
+                val dot = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(ACCENT)
+                }
+                LayerDrawable(arrayOf(ring, dot)).apply { setLayerInset(1, dp(5), dp(5), dp(5), dp(5)) }
+            } else ring
+            val radio = View(activity).apply { background = radioBg }
+
+            val row = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(60)
+                setPadding(dp(16), dp(8), dp(16), dp(8))
+                val r = dp(20).toFloat()
+                val shape = GradientDrawable().apply {
+                    cornerRadius = r
+                    setColor(if (on) Color.argb(41, 143, 211, 220) else Color.argb(15, 255, 255, 255))
+                    setStroke(dp(1), if (on) Color.argb(115, 143, 211, 220) else Color.argb(31, 255, 255, 255))
+                }
+                val mask = GradientDrawable().apply {
+                    cornerRadius = r
+                    setColor(Color.WHITE)
+                }
+                background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), shape, mask)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    dialog.dismiss()
+                    onSelect(i)
+                }
+            }
+            row.addView(radio, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(14) })
+            row.addView(TextView(activity).apply {
+                text = label
+                setTextColor(Color.WHITE)
+                textSize = 16f
+                if (on) typeface = Typeface.DEFAULT_BOLD
+            })
+            root.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        }
+
+        dialog.setContentView(root)
+        val w = dialog.window!!
+        w.setBackgroundDrawable(GlassPanelDrawable(density, dp(28).toFloat(), if (blurOk) 182 else 244, true))
+        val screenW = activity.resources.displayMetrics.widthPixels
+        w.setLayout(min(screenW - dp(32), dp(420)), ViewGroup.LayoutParams.WRAP_CONTENT)
+        w.setGravity(Gravity.BOTTOM)
+        val lp = w.attributes
+        lp.y = dp(24)
+        w.attributes = lp
+        w.setDimAmount(0.55f)
+        w.setWindowAnimations(android.R.style.Animation_Dialog)
+        if (blurOk && Build.VERSION.SDK_INT >= 31) applyBlur(w, dp(40), dp(12))
         dialog.show()
         return dialog
     }

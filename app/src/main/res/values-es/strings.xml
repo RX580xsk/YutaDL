@@ -34,7 +34,7 @@
     <string name="tut_share_title">Comparte o pega el enlace</string>
     <string name="tut_share_body">En otra app, toca Compartir y elige YutaDL. O copia el enlace y pégalo en el campo de la pantalla Inicio: la vista previa del video aparece sola.</string>
     <string name="tut_format_title">Elige el formato</string>
-    <string name="tut_format_body">En la pestaña Formato decides: video MP4 en la mejor calidad, MP4 hasta 720p (archivo más pequeño) o solo el audio en MP3. Tu elección se aplica a las próximas descargas.</string>
+    <string name="tut_format_body">Debajo del campo del enlace, toca el botón de formato: video MP4 en la mejor calidad, MP4 hasta 720p (archivo más pequeño) o solo el audio en MP3. La elección vale para las próximas descargas.</string>
     <string name="tut_history_title">Descarga y encuéntralo después</string>
     <string name="tut_history_body">Toca Descargar. El archivo va a la carpeta Descargas del teléfono y aparece en el Historial. Toca un elemento de la lista para abrirlo.</string>
     <string name="tut_update_title">Si un sitio deja de funcionar</string>

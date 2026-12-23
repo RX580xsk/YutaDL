@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cd_paste">Paste link</string>
+    <string name="cd_clear">Clear field</string>
+    <string name="clipboard_empty">Nothing to paste. Copy a link first.</string>
+    <string name="works_with">Works with</string>
+    <string name="howto_collapsed">How to: Share → Copy link → Open</string>
+    <string name="cd_howto_toggle">Show or hide the quick guide</string>
+    <string name="fmt_pill_best">MP4 · best quality</string>
+    <string name="fmt_pill_720">MP4 up to 720p</string>
+    <string name="fmt_pill_mp3">Audio only (MP3)</string>
+    <string name="btn_downloading">Downloading…</string>
+    <string name="btn_downloading_pct">Downloading… %1$d%%</string>
+</resources>

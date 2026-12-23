@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cd_paste">Colar link</string>
+    <string name="cd_clear">Limpar campo</string>
+    <string name="clipboard_empty">Nada para colar. Copie um link antes.</string>
+    <string name="works_with">Funciona com</string>
+    <string name="howto_collapsed">Como baixar: Compartilhar → Copiar link → Abrir</string>
+    <string name="cd_howto_toggle">Mostrar ou ocultar o guia rápido</string>
+    <string name="fmt_pill_best">MP4 · melhor qualidade</string>
+    <string name="fmt_pill_720">MP4 até 720p</string>
+    <string name="fmt_pill_mp3">Só áudio (MP3)</string>
+    <string name="btn_downloading">Baixando…</string>
+    <string name="btn_downloading_pct">Baixando… %1$d%%</string>
+</resources>
