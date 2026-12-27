@@ -8,7 +8,7 @@ Android app to download videos, audio and photos from **Instagram, TikTok, YouTu
   <img src="docs/screenshots/home.png" width="170" alt="Home screen">
   <img src="docs/screenshots/history.png" width="170" alt="History">
   <img src="docs/screenshots/menu.png" width="170" alt="History item actions">
-  <img src="docs/screenshots/delete.png" width="170" alt="Delete confirmation">
+  <img src="docs/screenshots/delete.png" width="170" alt="Select and delete">
   <img src="docs/screenshots/settings.png" width="170" alt="Settings">
 </p>
 

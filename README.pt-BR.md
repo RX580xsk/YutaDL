@@ -8,7 +8,7 @@ App Android para baixar vídeos, áudios e fotos de **Instagram, TikTok, YouTube
   <img src="docs/screenshots/home.png" width="170" alt="Tela inicial">
   <img src="docs/screenshots/history.png" width="170" alt="Histórico">
   <img src="docs/screenshots/menu.png" width="170" alt="Ações de um item do histórico">
-  <img src="docs/screenshots/delete.png" width="170" alt="Confirmação de apagar">
+  <img src="docs/screenshots/delete.png" width="170" alt="Selecionar e apagar">
   <img src="docs/screenshots/settings.png" width="170" alt="Ajustes">
 </p>
 
