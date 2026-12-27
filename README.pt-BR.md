@@ -6,9 +6,9 @@ App Android para baixar vídeos, áudios e fotos de **Instagram, TikTok, YouTube
 
 <p align="center">
   <img src="docs/screenshots/home.png" width="170" alt="Tela inicial">
-  <img src="docs/screenshots/history.png" width="170" alt="Histórico com seleção">
+  <img src="docs/screenshots/history.png" width="170" alt="Histórico">
+  <img src="docs/screenshots/menu.png" width="170" alt="Ações de um item do histórico">
   <img src="docs/screenshots/delete.png" width="170" alt="Confirmação de apagar">
-  <img src="docs/screenshots/format.png" width="170" alt="Escolha do formato">
   <img src="docs/screenshots/settings.png" width="170" alt="Ajustes">
 </p>
 
@@ -24,7 +24,7 @@ App Android para baixar vídeos, áudios e fotos de **Instagram, TikTok, YouTube
 
 ## Como usar
 
-1. Em outro app, toque em **Compartilhar** e escolha o **YutaDL** (ou copie o link e cole na tela Início).
+1. Copie o link e abra o YutaDL: links de Instagram, TikTok, YouTube e Facebook entram sozinhos. Também dá para tocar em **Compartilhar** no outro app, ou colar qualquer outro link na mão.
 2. A prévia do vídeo aparece sozinha.
 3. Toque em **Baixar**.
 
@@ -32,7 +32,11 @@ Os arquivos são salvos na pasta **Download** do celular.
 
 ## Recursos
 
-- Download por compartilhamento ou colando o link
+- Download por compartilhamento ou colando o link, com colar automático para Instagram, TikTok, YouTube e Facebook
+- Progresso e tempo restante, também numa notificação com botão **Cancelar**
+- Formato só para um vídeo, ou salvo como padrão
+- Histórico com busca, tamanho, data e duração, e ações para compartilhar, abrir a pasta, baixar de novo ou apagar
+- Vídeos e áudios abrem no player do celular
 - Formatos: **MP4 (melhor qualidade)**, **MP4 até 720p** (arquivo menor) e **só áudio (MP3)**
 - Histórico dos downloads com seleção múltipla e apagar, em interface de vidro
 - **Atualização dentro do app:** o YutaDL consulta as Releases do GitHub e se atualiza sozinho (**Ajustes > Procurar atualização do app**)

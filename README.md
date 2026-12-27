@@ -6,9 +6,9 @@ Android app to download videos, audio and photos from **Instagram, TikTok, YouTu
 
 <p align="center">
   <img src="docs/screenshots/home.png" width="170" alt="Home screen">
-  <img src="docs/screenshots/history.png" width="170" alt="History with selection">
+  <img src="docs/screenshots/history.png" width="170" alt="History">
+  <img src="docs/screenshots/menu.png" width="170" alt="History item actions">
   <img src="docs/screenshots/delete.png" width="170" alt="Delete confirmation">
-  <img src="docs/screenshots/format.png" width="170" alt="Format selection">
   <img src="docs/screenshots/settings.png" width="170" alt="Settings">
 </p>
 
@@ -24,7 +24,7 @@ Android app to download videos, audio and photos from **Instagram, TikTok, YouTu
 
 ## How to use
 
-1. In another app, tap **Share** and choose **YutaDL** (or copy the link and paste it on the Home screen).
+1. Copy the link and open YutaDL: Instagram, TikTok, YouTube and Facebook links fill in by themselves. You can also tap **Share** in the other app, or paste any other link by hand.
 2. The video preview appears by itself.
 3. Tap **Download** (**Baixar** in Portuguese).
 
@@ -32,7 +32,11 @@ Files are saved to your phone's **Download** folder.
 
 ## Features
 
-- Download by sharing a link or pasting it
+- Download by sharing a link or pasting it, with automatic paste for Instagram, TikTok, YouTube and Facebook
+- Progress and time left, also in a notification with a **Cancel** button
+- Format for a single video, or saved as the default
+- History with search, size, date and duration, and actions to share, open the folder, download again or delete
+- Videos and audio open in the phone's player
 - Formats: **MP4 (best quality)**, **MP4 up to 720p** (smaller file) and **audio only (MP3)**
 - Download history with multi-select and delete, in a glass-style interface
 - **In-app updates:** the app checks GitHub Releases and updates itself (**Settings > Check for app update**)

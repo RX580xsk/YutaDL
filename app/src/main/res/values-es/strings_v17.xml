@@ -33,4 +33,5 @@
     <string name="notif_done">Descarga completada</string>
     <string name="notif_failed">Falló la descarga</string>
     <string name="status_cancelled">Descarga cancelada.</string>
+    <string name="preview_loading_short">Buscando vista previa…</string>
 </resources>

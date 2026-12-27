@@ -95,11 +95,13 @@ class AppUpdater(
             val a = assets.getJSONObject(i)
             if (!a.getString("name").endsWith(".apk")) continue
             val digest = a.optString("digest")
+            // sem SHA-256 não há como conferir o APK: não oferece
+            if (!digest.startsWith("sha256:")) error("release sem sha256")
             return Release(
                 json.getString("tag_name").removePrefix("v"),
                 a.getString("browser_download_url"),
                 a.getLong("size"),
-                if (digest.startsWith("sha256:")) digest.removePrefix("sha256:") else null
+                digest.removePrefix("sha256:")
             )
         }
         return null

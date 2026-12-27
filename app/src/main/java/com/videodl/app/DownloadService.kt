@@ -35,6 +35,16 @@ class DownloadService : Service() {
         @Volatile var cancelled = false
             private set
 
+        // estado lido pela tela quando ela é recriada
+        @Volatile var percent = 0
+            private set
+        @Volatile var text = ""
+            private set
+        var message = ""
+            private set
+        var file: Pair<String, String>? = null
+            private set
+
         private var instance: DownloadService? = null
         private var lastUpdate = 0L
 
@@ -44,6 +54,10 @@ class DownloadService : Service() {
 
         fun start(context: Context) {
             busy = true
+            percent = 0
+            text = ""
+            message = ""
+            file = null
             cancelled = false
             manager(context).cancel(ID_DONE)
             runCatching {
@@ -54,6 +68,8 @@ class DownloadService : Service() {
         @Synchronized
         fun update(context: Context, percent: Int, text: String) {
             if (!busy || cancelled) return
+            this.percent = percent
+            this.text = text
             val now = SystemClock.elapsedRealtime()
             if (percent < 100 && now - lastUpdate < 500) return
             lastUpdate = now
@@ -63,6 +79,8 @@ class DownloadService : Service() {
         @Synchronized
         fun finish(context: Context, saved: Boolean, message: String, file: Pair<String, String>?) {
             busy = false
+            this.message = message
+            this.file = if (saved) file else null
             instance?.close()
             if (cancelled) return
             val open = if (saved && file != null) {

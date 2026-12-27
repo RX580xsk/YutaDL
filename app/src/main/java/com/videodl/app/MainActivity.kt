@@ -202,6 +202,7 @@ class MainActivity : AppCompatActivity() {
         initEngine()
         if (!prefs.getBoolean("tutorialDone", false)) showTutorial()
         else if (savedInstanceState == null) appUpdater.check(manual = false)
+        followDownload()
     }
 
     // ---------- tutorial de primeira abertura ----------
@@ -220,17 +221,18 @@ class MainActivity : AppCompatActivity() {
             (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
                 .hideSoftInputFromWindow(it.windowToken, 0)
         }
+        val art = TutorialArt(this)
         val steps = listOf(
-            TutorialStep(R.drawable.ic_step_download, getString(R.string.tut_welcome_title),
+            TutorialStep(art::welcome, getString(R.string.tut_welcome_title),
                 getString(R.string.tut_welcome_body), 0),
-            TutorialStep(R.drawable.ic_step_share, getString(R.string.tut_share_title),
+            TutorialStep(art::link, getString(R.string.tut_share_title),
                 getString(R.string.tut_share_body), 0),
-            TutorialStep(R.drawable.ic_video, getString(R.string.tut_format_title),
+            TutorialStep(art::format, getString(R.string.tut_format_title),
                 getString(R.string.tut_format_body), 0),
-            TutorialStep(R.drawable.ic_history, getString(R.string.tut_history_title),
-                getString(R.string.tut_history_body), 1),
-            TutorialStep(R.drawable.ic_settings, getString(R.string.tut_update_title),
-                getString(R.string.tut_update_body), 2)
+            TutorialStep(art::notification, getString(R.string.tut_update_title),
+                getString(R.string.tut_update_body), 0),
+            TutorialStep(art::history, getString(R.string.tut_history_title),
+                getString(R.string.tut_history_body), 1)
         )
         val overlay = TutorialOverlay(this, steps,
             onStepShown = { tab -> select(tab, true) },
@@ -1506,12 +1508,43 @@ class MainActivity : AppCompatActivity() {
     private var lastValidUrl = ""
     private var dismissedUrl = ""
 
+    private fun isKnownPlatform(url: String): Boolean {
+        val host = Uri.parse(url).host?.lowercase() ?: return false
+        return listOf("instagram.com", "tiktok.com", "youtube.com", "youtu.be", "facebook.com", "fb.watch", "fb.com", "instagr.am")
+            .any { host == it || host.endsWith(".$it") }
+    }
+
+    // tela recriada com download em andamento: volta a mostrar o progresso
+    private fun followDownload() {
+        if (!DownloadService.busy) return
+        downloading = true
+        btn.isEnabled = false
+        setBtnBusy(true)
+        btn.setText(R.string.btn_downloading)
+        lifecycleScope.launch {
+            while (DownloadService.busy) {
+                progress.progress = DownloadService.percent
+                if (DownloadService.text.isNotEmpty()) status.text = DownloadService.text
+                delay(500)
+            }
+            downloading = false
+            setBtnBusy(false)
+            updateButton()
+            status.text = DownloadService.message
+            showingResult = true
+            lastSaved = listOfNotNull(DownloadService.file)
+            resultActions.visibility = if (lastSaved.isEmpty()) View.GONE else View.VISIBLE
+            refreshHistory()
+        }
+    }
+
     private fun autoPaste() {
         if (urlInput.text.isNotEmpty()) return
         val clip = (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).primaryClip ?: return
         if (clip.itemCount == 0) return
         val url = extractUrl(clip.getItemAt(0).coerceToText(this)?.toString().orEmpty())
-        if (isLink(url) && url != dismissedUrl) urlInput.setText(url)
+        // link privado (ex.: redefinir senha) não pode ser consultado sozinho
+        if (isLink(url) && isKnownPlatform(url) && url != dismissedUrl) urlInput.setText(url)
     }
 
     private fun setProgressUi(v: Int, eta: Long) {

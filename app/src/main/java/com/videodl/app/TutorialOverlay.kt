@@ -15,7 +15,7 @@ import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
 
 /** Um passo do tutorial. [tab] é a aba que aparece (desfocada) atrás do painel. */
-data class TutorialStep(val icon: Int, val title: String, val body: String, val tab: Int)
+data class TutorialStep(val art: () -> View, val title: String, val body: String, val tab: Int)
 
 /**
  * Tutorial de primeira abertura: um painel de vidro escuro sobre a tela, com passos,
@@ -33,7 +33,7 @@ class TutorialOverlay(
     private fun dp(v: Int) = (v * density).toInt()
 
     private val panel = LinearLayout(context)
-    private val iconView = ImageView(context)
+    private val artView = FrameLayout(context)
     private val titleView = TextView(context)
     private val bodyView = TextView(context)
     private val dotsRow = LinearLayout(context)
@@ -61,14 +61,12 @@ class TutorialOverlay(
             marginStart = dp(24); marginEnd = dp(24)
         })
 
-        // ícone num círculo suave
-        val iconWrap = FrameLayout(context)
-        iconWrap.background = ContextCompat.getDrawable(context, R.drawable.bg_step)
-        iconView.setPadding(dp(22), dp(22), dp(22), dp(22))
-        iconView.imageTintList = ColorStateList.valueOf(accent)
-        iconView.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        iconWrap.addView(iconView, LayoutParams(dp(88), dp(88)))
-        panel.addView(iconWrap, LinearLayout.LayoutParams(dp(88), dp(88)))
+        // um pedaço da interface para cada passo
+        artView.minimumHeight = dp(170)
+        artView.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        panel.addView(artView, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
 
         titleView.setTextColor(Color.WHITE)
         titleView.textSize = 22f
@@ -147,7 +145,7 @@ class TutorialOverlay(
 
     private fun go(to: Int, dir: Int) {
         if (closing) return
-        val group = listOf<View>(iconView, titleView, bodyView)
+        val group = listOf<View>(artView, titleView, bodyView)
         group.forEach {
             it.animate().alpha(0f).translationX(-dir * dp(22).toFloat()).setDuration(110).start()
         }
@@ -164,7 +162,8 @@ class TutorialOverlay(
     private fun bind(i: Int) {
         index = i
         val s = steps[i]
-        iconView.setImageResource(s.icon)
+        artView.removeAllViews()
+        artView.addView(s.art(), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         titleView.text = s.title
         bodyView.text = s.body
         val last = i == steps.lastIndex
