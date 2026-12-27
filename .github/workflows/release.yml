@@ -46,18 +46,31 @@ jobs:
       - name: Compilar o APK release assinado
         run: ./gradlew assembleRelease --no-daemon
 
-      - name: Nomear o APK
+      - name: Nomear os APKs
         run: |
-          SRC=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
-          NAME="YutaDL-${GITHUB_REF_NAME}.apk"
-          cp "$SRC" "$NAME"
-          sha256sum "$NAME" | tee "$NAME.sha256"
-          echo "APK_NAME=$NAME" >> "$GITHUB_ENV"
+          DIR=app/build/outputs/apk/release
+          BASE="YutaDL-${GITHUB_REF_NAME}"
+          # "_" nos nomes: apps antigos pegam o primeiro APK, que precisa ser o universal
+          cp "$DIR"/*universal*.apk "$BASE.apk"
+          cp "$DIR"/*arm64-v8a*.apk "${BASE}_arm64.apk"
+          cp "$DIR"/*armeabi-v7a*.apk "${BASE}_armv7.apk"
+          for f in "$BASE".apk "$BASE"_*.apk; do sha256sum "$f" > "$f.sha256"; done
+          echo "BASE=$BASE" >> "$GITHUB_ENV"
 
-      - name: Publicar em Releases
+      # o universal é enviado primeiro, sozinho, para aparecer no topo da lista
+      - name: Publicar o universal
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            ${{ env.APK_NAME }}
-            ${{ env.APK_NAME }}.sha256
+            ${{ env.BASE }}.apk
+            ${{ env.BASE }}.apk.sha256
           generate_release_notes: true
+
+      - name: Publicar os APKs por processador
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ${{ env.BASE }}_arm64.apk
+            ${{ env.BASE }}_arm64.apk.sha256
+            ${{ env.BASE }}_armv7.apk
+            ${{ env.BASE }}_armv7.apk.sha256

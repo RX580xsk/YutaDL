@@ -18,7 +18,7 @@ Android app to download videos, audio and photos from **Instagram, TikTok, YouTu
 
 ## Install (no building needed)
 
-1. Open the [**Releases**](../../releases/latest) page and download the latest `YutaDL-vX.Y.apk`.
+1. Open the [**Releases**](../../releases/latest) page and download the latest `YutaDL-vX.Y.apk` (works on any supported phone). Smaller builds are also there: `_arm64` for 64-bit phones and `_armv7` for 32-bit ones.
 2. Open the file on your phone. If Android asks, allow installing apps from your browser or file manager.
 3. Done. Android 10 or newer is required. From then on, new versions can be installed from inside the app.
 

@@ -101,6 +101,12 @@ class MainActivity : AppCompatActivity() {
     private var showingResult = false
     private var lastSaved: List<Pair<String, String>> = emptyList()   // uri, mime
     private var historyQuery = ""
+    // miniaturas guardadas em memória: a busca não precisa ler tudo de novo (até 1/16 da RAM do app)
+    private val thumbCache = object : android.util.LruCache<String, android.graphics.Bitmap>(
+        (Runtime.getRuntime().maxMemory() / 16).toInt()
+    ) {
+        override fun sizeOf(key: String, value: android.graphics.Bitmap) = value.byteCount
+    }
     private class Meta(val size: Long, val added: Long, val durationMs: Long)
     private val metaCache = java.util.concurrent.ConcurrentHashMap<String, Meta>()
     private lateinit var linkHint: TextView
@@ -1222,13 +1228,18 @@ class MainActivity : AppCompatActivity() {
             rowRefs[item.uri] = RowRefs(row, dot, more, item.uri in selected)
             historyList.addView(row, params)
             if (item.mime.startsWith("video/") || item.mime.startsWith("image/")) {
-                lifecycleScope.launch {
+                val cached = thumbCache.get(item.uri)
+                if (cached != null) image.setImageBitmap(cached)
+                else lifecycleScope.launch {
                     val bmp = withContext(Dispatchers.IO) {
                         runCatching {
                             contentResolver.loadThumbnail(Uri.parse(item.uri), android.util.Size(dp(192), dp(128)), null)
                         }.getOrNull()
                     }
-                    if (bmp != null) image.setImageBitmap(bmp)
+                    if (bmp != null) {
+                        thumbCache.put(item.uri, bmp)
+                        image.setImageBitmap(bmp)
+                    }
                 }
             }
         }

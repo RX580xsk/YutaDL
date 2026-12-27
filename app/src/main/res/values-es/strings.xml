@@ -92,7 +92,7 @@
     <string name="app_later">Más tarde</string>
     <string name="app_downloading">Descargando… %1$d%%</string>
     <string name="app_download_failed">Falló la descarga. Inténtalo de nuevo.</string>
-    <string name="app_allow_install">Permite que YutaDL instale apps, vuelve y toca actualizar otra vez.</string>
+    <string name="app_allow_install">Permite la instalación y vuelve para continuar.</string>
     <string name="btn_cancel">Cancelar</string>
     <string name="btn_delete">Eliminar</string>
     <string name="cd_cancel_selection">Cancelar selección</string>

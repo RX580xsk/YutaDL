@@ -18,7 +18,7 @@ App Android para baixar vídeos, áudios e fotos de **Instagram, TikTok, YouTube
 
 ## Instalar (sem compilar)
 
-1. Abra a página de [**Releases**](../../releases/latest) e baixe o `YutaDL-vX.Y.apk` mais recente.
+1. Abra a página de [**Releases**](../../releases/latest) e baixe o `YutaDL-vX.Y.apk` mais recente (serve em qualquer aparelho compatível). Há também versões menores: `_arm64` para celulares de 64 bits e `_armv7` para 32 bits.
 2. Abra o arquivo no celular. Se o Android pedir, permita a instalação de apps pelo navegador ou gerenciador de arquivos.
 3. Pronto. É preciso Android 10 ou superior. Depois disso, as novas versões podem ser instaladas de dentro do app.
 

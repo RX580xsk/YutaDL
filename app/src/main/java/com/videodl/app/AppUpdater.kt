@@ -11,6 +11,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.widget.Button
 import android.widget.TextView
@@ -56,6 +57,8 @@ class AppUpdater(
     private var progressDialog: ProgressHandle? = null
     private var hidden = false
     private var readyApk: File? = null
+    private var readyVersion = ""
+    private var waitingPermission = false
 
     private companion object {
         const val MB = 1_048_576.0
@@ -66,6 +69,14 @@ class AppUpdater(
     init {
         versionText.text = activity.getString(R.string.app_version, current)
         button.setOnClickListener { check(manual = true) }
+        deleteInstalledApks()
+        val pending = prefs.getString("pendingVersion", "").orEmpty()
+        val file = File(activity.cacheDir, "updates/YutaDL-$pending.apk")
+        if (pending.isNotEmpty() && isNewer(pending, current) && file.exists()) {
+            readyApk = file
+            readyVersion = pending
+            showBanner(activity.getString(R.string.update_banner_ready))
+        }
         banner.setOnClickListener {
             val apk = readyApk
             when {
@@ -82,10 +93,19 @@ class AppUpdater(
         }
     }
 
+    /** Apaga APKs e pedaços de versões que este app já alcançou. */
+    private fun deleteInstalledApks() {
+        val name = Regex("(?:YutaDL|update)-(.+)\\.(?:apk|part)")
+        File(activity.cacheDir, "updates").listFiles()?.forEach { file ->
+            val version = name.matchEntire(file.name)?.groupValues?.get(1) ?: return@forEach
+            if (!isNewer(version, current)) file.delete()
+        }
+    }
+
     /** manual = false: checagem silenciosa na abertura, só aparece algo se houver versão nova. */
     fun check(manual: Boolean) {
         if (busy) return
-        if (!manual && (readyApk != null || offering?.isShowing == true)) return
+        if (!manual && offering?.isShowing == true) return
         lastCheck = SystemClock.elapsedRealtime()
         setBusy(true)
         if (manual) status.setText(R.string.app_checking)
@@ -103,7 +123,9 @@ class AppUpdater(
                     status.text = ""
                     // "Depois" silencia só a checagem automática; a manual mostra sempre
                     val wait = prefs.getLong("snoozeUntil", 0L) - System.currentTimeMillis()
-                    if (manual || wait <= 0 || wait > SNOOZE_MS) offer(release)
+                    // a que já está baixada fica só na faixa
+                    val ready = readyApk != null && release.version == readyVersion
+                    if (manual || (!ready && (wait <= 0 || wait > SNOOZE_MS))) offer(release)
                 }
             }
         }
@@ -111,6 +133,15 @@ class AppUpdater(
 
     /** Ao voltar para o app, verifica de novo no máximo a cada 6 horas. */
     fun onResume() {
+        if (waitingPermission) {
+            // voltou da tela de permissão: se autorizou, segue para o instalador
+            waitingPermission = false
+            val apk = readyApk
+            if (apk != null && !DownloadService.busy && activity.packageManager.canRequestPackageInstalls()) {
+                install(apk)
+                return
+            }
+        }
         if (SystemClock.elapsedRealtime() - lastCheck >= RECHECK_MS) check(manual = false)
     }
 
@@ -135,24 +166,29 @@ class AppUpdater(
     private fun fetchLatest(): Release? {
         val json = JSONObject(open(api).inputStream.bufferedReader().use { it.readText() })
         val assets = json.getJSONArray("assets")
-        for (i in 0 until assets.length()) {
-            val a = assets.getJSONObject(i)
-            if (!a.getString("name").endsWith(".apk")) continue
-            val digest = a.optString("digest")
-            // sem SHA-256 não há como conferir o APK: não oferece
-            if (!digest.startsWith("sha256:")) error("release sem sha256")
-            return Release(
-                json.getString("tag_name").removePrefix("v"),
-                a.getString("browser_download_url"),
-                a.getLong("size"),
-                digest.removePrefix("sha256:"),
-                json.optString("body")
-            )
+        val apks = (0 until assets.length()).map { assets.getJSONObject(it) }
+            .filter { it.getString("name").endsWith(".apk") }
+        // APK do processador deste aparelho; sem ele, o universal
+        val suffix = when (Build.SUPPORTED_ABIS.firstOrNull()) {
+            "arm64-v8a" -> "_arm64.apk"
+            "armeabi-v7a" -> "_armv7.apk"
+            else -> null
         }
-        return null
+        val a = apks.firstOrNull { suffix != null && it.getString("name").endsWith(suffix) }
+            ?: apks.firstOrNull { !it.getString("name").contains("_arm") }
+            ?: return null
+        val digest = a.optString("digest")
+        // sem SHA-256 não há como conferir o APK: não oferece
+        if (!digest.startsWith("sha256:")) error("release sem sha256")
+        return Release(
+            json.getString("tag_name").removePrefix("v"),
+            a.getString("browser_download_url"),
+            a.getLong("size"),
+            digest.removePrefix("sha256:"),
+            json.optString("body")
+        )
     }
 
-    // compara número por número: 1.10 é mais novo que 1.9
     private fun isNewer(remote: String, local: String): Boolean {
         fun parts(v: String) = v.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
         val r = parts(remote)
@@ -365,10 +401,9 @@ class AppUpdater(
                 progress.setStatus(activity.getString(R.string.app_dl_ready))
                 delay(600)
                 progress.dismiss()
-                if (hidden || DownloadService.busy) {
-                    readyApk = apk
-                    showBanner(activity.getString(R.string.update_banner_ready))
-                } else {
+                // guarda antes de instalar: nada se perde se o app for fechado
+                keepReady(apk, release.version)
+                if (!hidden && !DownloadService.busy) {
                     install(apk)
                 }
             } catch (e: CancellationException) {
@@ -393,6 +428,13 @@ class AppUpdater(
                 setBusy(false)
             }
         }
+    }
+
+    private fun keepReady(apk: File, version: String) {
+        readyApk = apk
+        readyVersion = version
+        prefs.edit().putString("pendingVersion", version).apply()
+        showBanner(activity.getString(R.string.update_banner_ready))
     }
 
     private fun speedText(bytesPerSecond: Double): String =
@@ -427,6 +469,7 @@ class AppUpdater(
         try {
             if (!activity.packageManager.canRequestPackageInstalls()) {
                 status.setText(R.string.app_allow_install)
+                waitingPermission = true
                 android.widget.Toast.makeText(
                     activity, R.string.app_allow_install, android.widget.Toast.LENGTH_LONG
                 ).show()

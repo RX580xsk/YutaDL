@@ -120,5 +120,5 @@
     <string name="app_later">Later</string>
     <string name="app_downloading">Downloading… %1$d%%</string>
     <string name="app_download_failed">Download failed. Try again.</string>
-    <string name="app_allow_install">Allow YutaDL to install apps, then come back and tap update again.</string>
+    <string name="app_allow_install">Allow installs and come back to continue.</string>
 </resources>
