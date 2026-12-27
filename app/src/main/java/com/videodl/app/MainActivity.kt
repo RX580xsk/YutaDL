@@ -261,6 +261,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         nav.refreshPowerState()
         aurora.start() // reavalia economia de bateria / animações desligadas
+        if (tutorial == null) appUpdater.onResume()
         glassCards.forEach { it.refreshPowerState() }
     }
 

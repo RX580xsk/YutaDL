@@ -1,6 +1,15 @@
 package com.videodl.app
 
+import android.app.Dialog
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.os.SystemClock
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Toast
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Button
@@ -31,25 +40,53 @@ class AppUpdater(
     private val button: Button,
     private val status: TextView
 ) {
-    private class Release(val version: String, val url: String, val size: Long, val sha256: String?)
+    private class Release(
+        val version: String, val url: String, val size: Long, val sha256: String?, val notes: String
+    )
 
     private val api = "https://api.github.com/repos/RX580xsk/YutaDL/releases/latest"
     private val current: String =
         activity.packageManager.getPackageInfo(activity.packageName, 0).versionName ?: "0"
     private var busy = false
 
+    private val prefs = activity.getSharedPreferences("updater", 0)
+    private val banner: TextView = activity.findViewById(R.id.updateBanner)
+    private var lastCheck = SystemClock.elapsedRealtime()
+    private var offering: Dialog? = null
+    private var progressDialog: ProgressHandle? = null
+    private var hidden = false
+    private var readyApk: File? = null
+
     private companion object {
         const val MB = 1_048_576.0
+        const val SNOOZE_MS = 48 * 60 * 60 * 1000L
+        const val RECHECK_MS = 6 * 60 * 60 * 1000L
     }
 
     init {
         versionText.text = activity.getString(R.string.app_version, current)
         button.setOnClickListener { check(manual = true) }
+        banner.setOnClickListener {
+            val apk = readyApk
+            when {
+                apk == null -> {
+                    hidden = false
+                    banner.visibility = View.GONE
+                    progressDialog?.reopen()
+                }
+                // instalar fecha o app: nunca no meio do download de um vídeo
+                DownloadService.busy ->
+                    Toast.makeText(activity, R.string.busy_wait, Toast.LENGTH_SHORT).show()
+                else -> install(apk)
+            }
+        }
     }
 
     /** manual = false: checagem silenciosa na abertura, só aparece algo se houver versão nova. */
     fun check(manual: Boolean) {
         if (busy) return
+        if (!manual && (readyApk != null || offering?.isShowing == true)) return
+        lastCheck = SystemClock.elapsedRealtime()
         setBusy(true)
         if (manual) status.setText(R.string.app_checking)
         activity.lifecycleScope.launch {
@@ -64,10 +101,17 @@ class AppUpdater(
                 }
                 else -> {
                     status.text = ""
-                    offer(release)
+                    // "Depois" silencia só a checagem automática; a manual mostra sempre
+                    val wait = prefs.getLong("snoozeUntil", 0L) - System.currentTimeMillis()
+                    if (manual || wait <= 0 || wait > SNOOZE_MS) offer(release)
                 }
             }
         }
+    }
+
+    /** Ao voltar para o app, verifica de novo no máximo a cada 6 horas. */
+    fun onResume() {
+        if (SystemClock.elapsedRealtime() - lastCheck >= RECHECK_MS) check(manual = false)
     }
 
     private fun setBusy(value: Boolean) {
@@ -101,7 +145,8 @@ class AppUpdater(
                 json.getString("tag_name").removePrefix("v"),
                 a.getString("browser_download_url"),
                 a.getLong("size"),
-                digest.removePrefix("sha256:")
+                digest.removePrefix("sha256:"),
+                json.optString("body")
             )
         }
         return null
@@ -127,7 +172,8 @@ class AppUpdater(
             append("  •  ${(release.size / MB).toInt()} MB")
             if (isMetered()) append("  •  ${activity.getString(R.string.app_meta_metered)}")
         }
-        GlassDialog.show(
+        var accepted = false
+        val dialog = GlassDialog.show(
             activity = activity,
             title = activity.getString(R.string.app_new_title, release.version),
             message = activity.getString(R.string.app_new_ask),
@@ -135,8 +181,74 @@ class AppUpdater(
             negative = activity.getString(R.string.app_later),
             iconRes = R.drawable.ic_step_download,
             prominent = true,
-            meta = meta
-        ) { download(release) }
+            meta = meta,
+            extra = changelog(release.notes)
+        ) {
+            accepted = true
+            download(release)
+        }
+        offering = dialog
+        // "Depois", voltar ou toque fora
+        dialog.setOnDismissListener {
+            if (!accepted) prefs.edit().putLong("snoozeUntil", System.currentTimeMillis() + SNOOZE_MS).apply()
+        }
+    }
+
+    /** Notas da release: itens com "-" e os títulos acima deles. Compacto até tocar em "Ver tudo". */
+    private fun changelog(notes: String): View? {
+        val lines = notes.lines().map { it.trim() }
+            .filter { it.isNotEmpty() && !it.contains("http") && !it.contains("Full Changelog") }
+        fun isBullet(s: String) = s.startsWith("- ") || s.startsWith("* ")
+        val bullets = lines.filter(::isBullet).map { "• " + it.drop(2) }
+        if (bullets.isEmpty()) return null
+        val full = lines.mapIndexedNotNull { i, line ->
+            when {
+                isBullet(line) -> "• " + line.drop(2)
+                line.startsWith("#") || lines.getOrNull(i + 1)?.let(::isBullet) == true ->
+                    line.trimStart('#', ' ')
+                else -> null
+            }
+        }.joinToString("\n")
+        val short = bullets.take(2).joinToString("\n")
+
+        val density = activity.resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+        fun label(value: CharSequence, color: Int, size: Float) = TextView(activity).apply {
+            text = value
+            setTextColor(color)
+            textSize = size
+        }
+        val body = label(short, 0xFFC5CDCF.toInt(), 14f)
+        val maxHeight = (activity.resources.displayMetrics.heightPixels * 0.3f).toInt()
+        val scroll = object : ScrollView(activity) {
+            override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+                super.onMeasure(widthSpec, View.MeasureSpec.makeMeasureSpec(maxHeight, View.MeasureSpec.AT_MOST))
+            }
+        }
+        scroll.addView(body)
+        val box = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(label(activity.getString(R.string.update_news), Color.WHITE, 15f).apply {
+            typeface = Typeface.DEFAULT_BOLD
+        })
+        box.addView(scroll)
+        if (full != short) {
+            val toggle = label(activity.getString(R.string.update_see_all), 0xFF8FD3DC.toInt(), 14f)
+            toggle.gravity = Gravity.CENTER_VERTICAL
+            toggle.minHeight = dp(40)
+            var open = false
+            toggle.setOnClickListener {
+                open = !open
+                body.text = if (open) full else short
+                toggle.setText(if (open) R.string.update_see_less else R.string.update_see_all)
+            }
+            box.addView(toggle)
+        }
+        return box
+    }
+
+    private fun showBanner(value: CharSequence) {
+        banner.text = value
+        banner.visibility = View.VISIBLE
     }
 
     private fun isMetered(): Boolean = try {
@@ -150,7 +262,11 @@ class AppUpdater(
     private fun download(release: Release) {
         if (busy) return
         setBusy(true)
+        hidden = false
+        readyApk = null
+        banner.visibility = View.GONE
         var job: Job? = null
+        var percent = 0
         val progress = GlassDialog.showProgress(
             activity = activity,
             title = activity.getString(R.string.app_downloading_title, release.version),
@@ -158,12 +274,19 @@ class AppUpdater(
             cancel = activity.getString(R.string.btn_cancel),
             speedLabel = activity.getString(R.string.app_dl_speed),
             doneLabel = activity.getString(R.string.app_dl_done),
-            leftLabel = activity.getString(R.string.app_dl_left)
+            leftLabel = activity.getString(R.string.app_dl_left),
+            hide = activity.getString(R.string.update_use_app),
+            onHide = {
+                hidden = true
+                showBanner(activity.getString(R.string.update_banner_downloading, percent))
+            }
         ) {
             job?.cancel()
+            banner.visibility = View.GONE
             status.setText(R.string.app_dl_paused) // o que já baixou fica guardado
         }
 
+        progressDialog = progress
         val launched = activity.lifecycleScope.launch {
             try {
                 val apk = withContext(Dispatchers.IO) {
@@ -210,6 +333,8 @@ class AppUpdater(
                                         val pct = (done * 100 / release.size.coerceAtLeast(1)).toInt()
                                         val left = if (bps > 1.0) ((release.size - done) / bps).toLong() else -1L
                                         activity.runOnUiThread {
+                                            percent = pct
+                                            if (hidden) showBanner(activity.getString(R.string.update_banner_downloading, pct))
                                             progress.update(
                                                 pct,
                                                 speedText(bps),
@@ -240,12 +365,18 @@ class AppUpdater(
                 progress.setStatus(activity.getString(R.string.app_dl_ready))
                 delay(600)
                 progress.dismiss()
-                install(apk)
+                if (hidden || DownloadService.busy) {
+                    readyApk = apk
+                    showBanner(activity.getString(R.string.update_banner_ready))
+                } else {
+                    install(apk)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 val lost = e is IOException
                 status.setText(R.string.app_download_failed)
+                if (hidden) showBanner(activity.getString(R.string.update_banner_failed))
                 progress.showError(
                     activity.getString(if (lost) R.string.app_dl_lost else R.string.app_download_failed),
                     activity.getString(R.string.app_dl_retry)
@@ -255,7 +386,10 @@ class AppUpdater(
         job = launched
         launched.invokeOnCompletion { cause ->
             activity.runOnUiThread {
-                if (cause != null) progress.dismiss() // cancelado ou tela fechada
+                if (cause != null) {
+                    progress.dismiss() // cancelado ou tela fechada
+                    banner.visibility = View.GONE
+                }
                 setBusy(false)
             }
         }

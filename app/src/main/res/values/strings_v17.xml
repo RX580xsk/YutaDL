@@ -34,4 +34,11 @@
     <string name="notif_failed">Download failed</string>
     <string name="status_cancelled">Download cancelled.</string>
     <string name="preview_loading_short">Loading preview…</string>
+    <string name="update_news">What’s new</string>
+    <string name="update_see_all">See all ⌄</string>
+    <string name="update_see_less">See less ⌃</string>
+    <string name="update_use_app">Use the app</string>
+    <string name="update_banner_downloading">Downloading update… %1$d%%</string>
+    <string name="update_banner_ready">Update ready · Install</string>
+    <string name="update_banner_failed">Update failed · Tap to see</string>
 </resources>

@@ -60,6 +60,7 @@ object GlassDialog {
         iconRes: Int = 0,
         prominent: Boolean = false,
         meta: CharSequence? = null,
+        extra: View? = null,
         onPositive: () -> Unit
     ): Dialog {
         val density = activity.resources.displayMetrics.density
@@ -126,6 +127,10 @@ object GlassDialog {
                     setStroke(dp(1), Color.argb(41, 255, 255, 255))
                 }
             }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(14) })
+        }
+
+        if (extra != null) {
+            root.addView(extra, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
         }
 
         fun button(text: CharSequence, color: Int, fill: Int, stroke: Int) = TextView(activity).apply {
@@ -323,6 +328,8 @@ object GlassDialog {
         speedLabel: CharSequence,
         doneLabel: CharSequence,
         leftLabel: CharSequence,
+        hide: CharSequence,
+        onHide: () -> Unit,
         onCancel: () -> Unit
     ): ProgressHandle {
         val density = activity.resources.displayMetrics.density
@@ -451,6 +458,13 @@ object GlassDialog {
         }
         buttons.addView(cancelBtn)
         buttons.addView(retryBtn, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
+        // esconde a janela sem parar o download
+        val hideBtn = pill(hide, ACCENT, Color.argb(51, 143, 211, 220))
+        hideBtn.setOnClickListener {
+            dialog.hide()
+            onHide()
+        }
+        buttons.addView(hideBtn, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
         root.addView(buttons, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
         cancelBtn.setOnClickListener {
             dialog.dismiss()
@@ -590,8 +604,13 @@ class ProgressHandle internal constructor(
         }
     }
 
+    /** Reabre a janela escondida por "Usar o app". */
+    fun reopen() {
+        dialog.show()
+    }
+
     fun dismiss() {
-        if (dialog.isShowing) dialog.dismiss()
+        dialog.dismiss()
     }
 }
 

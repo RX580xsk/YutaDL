@@ -48,6 +48,21 @@
                 android:textColor="#9FB0B4"
                 android:textSize="14sp" />
 
+            <TextView
+                android:id="@+id/updateBanner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_search"
+                android:gravity="center_vertical"
+                android:minHeight="48dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:textColor="#8FD3DC"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
             <com.videodl.app.GlassCard
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
