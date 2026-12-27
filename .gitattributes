@@ -1,6 +1,16 @@
+# Texto sempre com final de linha LF (o gradlew precisa disso no Linux do GitHub)
 * text=auto eol=lf
+*.sh text eol=lf
+gradlew text eol=lf
 *.bat text eol=crlf
+
+# Arquivos binários: o Git não mexe neles
 *.png binary
 *.jpg binary
+*.webp binary
+*.gif binary
+*.ttf binary
+*.otf binary
+*.zip binary
 *.jks binary
 *.keystore binary

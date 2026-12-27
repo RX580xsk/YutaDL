@@ -3,19 +3,25 @@
 build/
 .externalNativeBuild/
 .cxx/
+.kotlin/
 captures/
 *.log
+*.hprof
 
-# IDE
+# IDE e sistema
 .idea/
+.vscode/
 *.iml
 local.properties
 .DS_Store
+Thumbs.db
 
 # Assinatura: NUNCA subir para o GitHub
 keystore.properties
 *.jks
 *.keystore
+*.p12
+*.pfx
 
 # APKs gerados (os APKs vão em Releases, não no código)
 *.apk
