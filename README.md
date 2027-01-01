@@ -5,11 +5,13 @@
 Android app to download videos, audio and photos from **Instagram, TikTok, YouTube, Facebook** and many other sites. No login, no sign-up, free.
 
 <p align="center">
-  <img src="docs/screenshots/home.png" width="170" alt="Home screen">
-  <img src="docs/screenshots/history.png" width="170" alt="History">
-  <img src="docs/screenshots/format.png" width="170" alt="Format selection">
-  <img src="docs/screenshots/download.png" width="170" alt="Finished download">
-  <img src="docs/screenshots/settings.png" width="170" alt="Settings">
+  <img src="docs/screenshots/home.png" width="240" alt="Home">
+  <img src="docs/screenshots/download.png" width="240" alt="Finished download">
+  <img src="docs/screenshots/format.png" width="240" alt="Format selection">
+  <br>
+  <img src="docs/screenshots/history.png" width="240" alt="History">
+  <img src="docs/screenshots/menu.png" width="240" alt="History item actions">
+  <img src="docs/screenshots/settings.png" width="240" alt="Settings">
 </p>
 
 <sub>Screenshots show the English and Portuguese interfaces. The app also comes in Spanish and follows your phone language.</sub>
