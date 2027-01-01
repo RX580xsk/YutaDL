@@ -1,5 +1,29 @@
 <resources>
-    <color name="accent">#8FD3DC</color>
-    <color name="card">#B3121C24</color>
-    <color name="card_stroke">#33485A</color>
+    <!-- Material 3 escuro; no Android 12+ vêm do papel de parede (values-v31). -->
+    <color name="md_primary">#A8C7FA</color>
+    <color name="md_on_primary">#062E6F</color>
+    <color name="md_on_surface">#E2E2E9</color>
+    <color name="md_on_surface_variant">#C4C6CF</color>
+    <color name="md_secondary_text">#9A9BA3</color>
+    <color name="md_outline">#8E9099</color>
+    <color name="md_outline_variant">#44474E</color>
+    <color name="md_secondary_container">#3E4759</color>
+    <color name="md_disabled_text">#61E2E2E9</color>
+    <color name="accent">@color/md_primary</color>
+    <color name="card">@color/md_surface_container</color>
+    <color name="card_stroke">@color/md_outline_variant</color>
+    <color name="md_on_secondary_container">#E2E8F5</color>
+    <color name="md_error">#FFB4AB</color>
+    <color name="md_error_container">#5C1A1A</color>
+    <color name="md_on_error_container">#FFDAD6</color>
+    <color name="md_surface">#0D0F13</color>
+    <color name="md_surface_container">#1A1D24</color>
+    <color name="md_surface_container_high">#1A1D24</color>
+    <color name="md_surface_container_highest">#252A33</color>
+    <color name="md_primary_container">#3A5BA9</color>
+    <color name="md_on_primary_container">#E8EEFF</color>
+    <color name="md_tertiary">#9ED5C0</color>
+    <color name="md_tertiary_container">#1F5042</color>
+    <color name="md_on_tertiary_container">#BAF2DC</color>
+    <color name="md_accent_mid">#5FB0C9</color>
 </resources>

@@ -9,13 +9,13 @@
     <string name="howto_sub">Sem login · Gratuito · Sem registro</string>
     <string name="step_share">Toque em Compartilhar</string>
     <string name="step_copy">Copie o link</string>
-    <string name="step_open">Abra o YutaDL</string>
+    <string name="step_open">Abra o app</string>
     <string name="nav_home">Início</string>
     <string name="nav_history">Histórico</string>
     <string name="nav_format">Formato</string>
     <string name="nav_settings">Ajustes</string>
     <string name="history_hint">Toque para abrir. Segure para selecionar e apagar.</string>
-    <string name="history_empty">Nenhum download ainda.</string>
+    <string name="history_empty">Nenhum download ainda</string>
     <string name="format_hint">Vale para os próximos downloads.</string>
     <string name="fmt_best">Vídeo MP4 (melhor qualidade)</string>
     <string name="fmt_720">Vídeo MP4 até 720p (arquivo menor)</string>
@@ -29,17 +29,17 @@
     <string name="contact_title">Contato</string>
     <string name="contact_sub">Dúvidas, sugestões ou algum problema? Chama por aqui.</string>
     <string name="files_saved_note">Os arquivos são salvos na pasta Download do celular.</string>
-    <string name="tut_welcome_title">Bem-vindo ao YutaDL</string>
-    <string name="tut_welcome_body">Baixe vídeos, áudios e fotos. Sem login.</string>
-    <string name="tut_share_title">Copie o link e abra o app</string>
-    <string name="tut_share_body">Ele entra sozinho. Ou toque em Compartilhar no outro app e escolha o YutaDL.</string>
+    <string name="tut_welcome_title">Baixe vídeos e áudios em segundos</string>
+    <string name="tut_welcome_body">Grátis, sem login e sem marca d\'água.</string>
+    <string name="tut_share_title">Copie o link e abra o YutaDL</string>
+    <string name="tut_share_body">O link é detectado automaticamente. Ou toque em Compartilhar no outro app e escolha o YutaDL.</string>
     <string name="tut_format_title">Escolha o formato</string>
-    <string name="tut_format_body">Vale só para este vídeo, ou marque para usar como padrão.</string>
-    <string name="tut_history_title">Tudo no Histórico</string>
-    <string name="tut_history_body">Toque para abrir, use ⋮ para mais ações e segure para apagar vários.</string>
-    <string name="tut_update_title">Pode sair do app</string>
-    <string name="tut_update_body">O progresso fica na notificação, onde dá para cancelar.</string>
-    <string name="tut_skip">Pular</string>
+    <string name="tut_format_body">MP4 em alta qualidade, 720p ou só áudio. Você pode mudar a qualquer momento.</string>
+    <string name="tut_history_title">Seus downloads ficam no Histórico</string>
+    <string name="tut_history_body">Toque para abrir, use o menu de três pontos para mais opções e segure para selecionar vários e apagar.</string>
+    <string name="tut_update_title">Pode usar o celular normalmente</string>
+    <string name="tut_update_body">O download continua em segundo plano. Acompanhe ou cancele pela notificação.</string>
+    <string name="tut_skip">Pular tutorial</string>
     <string name="tut_next">Próximo</string>
     <string name="tut_start">Começar</string>
     <string name="status_starting">Iniciando motor...</string>
@@ -67,7 +67,7 @@
     <string name="toast_cant_open_link">Não consegui abrir o link.</string>
     <string name="toast_cant_open_file">Não consegui abrir (o arquivo pode ter sido apagado).</string>
     <string name="settings_updating">Atualizando...</string>
-    <string name="settings_updated">yt-dlp atualizado.</string>
+    <string name="settings_updated">✓ yt-dlp atualizado.</string>
     <string name="settings_update_failed">Falha: %1$s</string>
     <string name="preview_loading">Buscando prévia...</string>
     <string name="preview_default_video">Vídeo</string>
@@ -98,7 +98,7 @@
         <item quantity="other">%1$d selecionados</item>
     </plurals>
     <plurals name="del_sel_title">
-        <item quantity="one">Apagar %1$d item?</item>
+        <item quantity="one">Apagar este item?</item>
         <item quantity="other">Apagar %1$d itens?</item>
     </plurals>
     <plurals name="del_all_message">
@@ -112,7 +112,7 @@
     <string name="btn_app_update">Procurar atualização do app</string>
     <string name="app_version">Versão do app: %1$s</string>
     <string name="app_checking">Verificando…</string>
-    <string name="app_up_to_date">Você já está na versão mais recente.</string>
+    <string name="app_up_to_date">✓ Você já está na versão mais recente.</string>
     <string name="app_check_failed">Não deu pra verificar. Tente mais tarde.</string>
     <string name="app_new_title">Versão %1$s disponível</string>
     <string name="app_new_body">Sua versão é a %1$s. Atualizar agora? Download de %2$d MB.</string>
@@ -121,4 +121,16 @@
     <string name="app_downloading">Baixando… %1$d%%</string>
     <string name="app_download_failed">Falha no download. Tente de novo.</string>
     <string name="app_allow_install">Autorize a instalação e volte para continuar.</string>
+    <string name="history_empty_sub">Cole um link ou compartilhe de outro app para começar</string>
+    <string name="btn_done">✓ Atualizado</string>
+    <string name="tut_counter">%1$d de %2$d</string>
+    <string name="tut_counter_cd">Passo %1$d de %2$d</string>
+    <plurals name="deleted_downloads">
+        <item quantity="one">%1$d download apagado.</item>
+        <item quantity="other">%1$d downloads apagados.</item>
+    </plurals>
+    <plurals name="saved_files">
+        <item quantity="one">Salvo em Download: %1$d arquivo</item>
+        <item quantity="other">Salvo em Download: %1$d arquivos</item>
+    </plurals>
 </resources>

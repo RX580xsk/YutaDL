@@ -46,9 +46,9 @@ import kotlin.math.min
  */
 object GlassDialog {
 
-    private const val ACCENT = 0xFF8FD3DC.toInt()
+    private val ACCENT get() = Palette.primary
     private const val DANGER = 0xFFFF8A80.toInt()
-    private const val ON_ACCENT = 0xFF062429.toInt()
+    private val ON_ACCENT get() = Palette.onPrimary
 
     fun show(
         activity: Activity,
@@ -79,24 +79,24 @@ object GlassDialog {
             val badge = FrameLayout(activity).apply {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(if (danger) Color.argb(46, 255, 107, 107) else Color.argb(46, 143, 211, 220))
+                    setColor(if (danger) activity.getColor(R.color.md_error_container) else Palette.alpha(Palette.primary, 46))
                 }
             }
             badge.addView(
                 ImageView(activity).apply {
                     setImageResource(iconRes)
-                    imageTintList = ColorStateList.valueOf(if (danger) DANGER else ACCENT)
+                    imageTintList = ColorStateList.valueOf(if (danger) activity.getColor(R.color.md_on_error_container) else ACCENT)
                 },
-                FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER)
+                FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER)
             )
-            root.addView(badge, LinearLayout.LayoutParams(dp(48), dp(48)).apply { bottomMargin = dp(16) })
+            root.addView(badge, LinearLayout.LayoutParams(dp(40), dp(40)).apply { bottomMargin = dp(16) })
         }
 
         root.addView(TextView(activity).apply {
             text = title
-            setTextColor(Color.WHITE)
+            setTextColor(Palette.onSurface)
             textSize = 20f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         })
 
         // mensagem com rolagem (o "detalhes do erro" pode ser longo)
@@ -108,7 +108,7 @@ object GlassDialog {
         }
         scroll.addView(TextView(activity).apply {
             text = message
-            setTextColor(0xFFC5CDCF.toInt())
+            setTextColor(Palette.secondaryText)
             textSize = 15f
             setLineSpacing(0f, 1.15f)
         })
@@ -118,7 +118,7 @@ object GlassDialog {
         if (meta != null) {
             root.addView(TextView(activity).apply {
                 text = meta
-                setTextColor(0xFFDCEBEE.toInt())
+                setTextColor(0xFFFFFFFF.toInt())
                 textSize = 13f
                 setPadding(dp(12), dp(6), dp(12), dp(6))
                 background = GradientDrawable().apply {
@@ -137,11 +137,11 @@ object GlassDialog {
             this.text = text
             setTextColor(color)
             textSize = 15f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             gravity = Gravity.CENTER
             minHeight = dp(if (prominent) 48 else 44)
             setPadding(dp(18), dp(10), dp(18), dp(10))
-            val r = dp(22).toFloat()
+            val r = dp(999).toFloat()
             val shape = GradientDrawable().apply {
                 cornerRadius = r
                 setColor(fill)
@@ -158,12 +158,12 @@ object GlassDialog {
 
         val cancelBtn = button(negative, ACCENT, 0, 0)
         val okBtn = if (danger) {
-            button(positive, DANGER, Color.argb(51, 255, 107, 107), Color.argb(120, 255, 138, 128))
+            button(positive, activity.getColor(R.color.md_on_error_container), activity.getColor(R.color.md_error_container), 0)
         } else if (prominent) {
             // ação principal em destaque: pílula cheia com texto escuro
-            button(positive, ON_ACCENT, ACCENT, 0)
+            button(positive, activity.getColor(R.color.md_on_primary_container), activity.getColor(R.color.md_primary_container), 0)
         } else {
-            button(positive, ACCENT, Color.argb(51, 143, 211, 220), Color.argb(102, 143, 211, 220))
+            button(positive, ACCENT, Palette.alpha(Palette.primary, 51), Palette.alpha(Palette.primary, 102))
         }
         val buttons = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -197,57 +197,98 @@ object GlassDialog {
     fun showChoice(
         activity: Activity,
         title: CharSequence,
-        subtitle: CharSequence?,
+        videoTitle: CharSequence?,
+        thumb: android.graphics.Bitmap?,
         options: List<CharSequence>,
         selected: Int,
         checkLabel: CharSequence,
-        confirmLabel: CharSequence,
+        confirmLabels: List<CharSequence>,
+        closeLabel: CharSequence,
         onConfirm: (Int, Boolean) -> Unit
     ): Dialog {
         val density = activity.resources.displayMetrics.density
         fun dp(v: Int) = (v * density).toInt()
+        val medium = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 600, false)
 
         val dialog = Dialog(activity, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar)
         val blurOk = Build.VERSION.SDK_INT >= 31 && crossWindowBlurEnabled(activity)
-
-        val root = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(20), dp(20), dp(20))
-        }
-        root.addView(TextView(activity).apply {
-            text = title
-            setTextColor(Color.WHITE)
-            textSize = 22f
-            typeface = Typeface.DEFAULT_BOLD
-        })
-        if (subtitle != null) {
-            root.addView(TextView(activity).apply {
-                text = subtitle
-                setTextColor(0xFFC5CDCF.toInt())
-                textSize = 14f
-            }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(2) })
+        val root = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        fun label(value: CharSequence, size: Float, color: Int) = TextView(activity).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
         }
 
+        // alça + cabeçalho (arrastar para baixo fecha)
+        val head = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        head.addView(View(activity).apply {
+            background = GradientDrawable().apply {
+                cornerRadius = dp(2).toFloat()
+                setColor(Palette.outline)
+            }
+        }, LinearLayout.LayoutParams(dp(32), dp(4)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        val bar = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
+        bar.addView(label(title, 22f, Palette.onSurface).apply { typeface = medium }, LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(label("✕", 18f, Palette.onSurfaceVariant).apply {
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            translationY = -1.5f * density
+            contentDescription = closeLabel
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { dialog.dismiss() }
+        }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        head.addView(bar, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+        if (videoTitle != null) {
+            val info = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
+            if (thumb != null) {
+                info.addView(android.widget.ImageView(activity).apply {
+                    setImageBitmap(thumb)
+                    scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+                }, LinearLayout.LayoutParams(dp(56), dp(40)).apply { marginEnd = dp(12) })
+            }
+            info.addView(label(videoTitle, 14f, Palette.secondaryText).apply {
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            head.addView(info)
+        }
+        var startY = 0f
+        head.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> startY = event.rawY
+                android.view.MotionEvent.ACTION_MOVE -> root.translationY = (event.rawY - startY).coerceAtLeast(0f)
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL ->
+                    if (root.translationY > dp(80)) dialog.dismiss()
+                    else root.animate().translationY(0f).start()
+            }
+            true
+        }
+        root.addView(head)
+
+        val confirm = label(confirmLabels[selected], 16f, activity.getColor(R.color.md_on_primary_container))
+        val icon = activity.getDrawable(R.drawable.ic_step_download)!!.mutate().apply {
+            setTint(activity.getColor(R.color.md_on_primary_container))
+            setBounds(0, 0, dp(20), dp(20))
+        }
+        fun withIcon(value: CharSequence) = android.text.SpannableString("\u2003  $value").apply {
+            setSpan(android.text.style.ImageSpan(icon, android.text.style.ImageSpan.ALIGN_CENTER), 0, 1, 0)
+        }
         var chosen = selected
         val paints = mutableListOf<(Boolean) -> Unit>()
-        options.forEachIndexed { i, label ->
-            val radio = View(activity)
-            val text = TextView(activity).apply {
-                this.text = label
-                setTextColor(Color.WHITE)
-                textSize = 16f
-            }
-            val shape = GradientDrawable().apply { cornerRadius = dp(20).toFloat() }
-            val mask = GradientDrawable().apply {
-                cornerRadius = dp(20).toFloat()
-                setColor(Color.WHITE)
+        options.forEachIndexed { i, option ->
+            val radio = android.widget.RadioButton(activity).apply {
+                buttonTintList = null
+                buttonDrawable = toggleDrawable(density, round = true)
+                isClickable = false
+                isFocusable = false
+                minWidth = 0
+                minHeight = 0
             }
             val row = LinearLayout(activity).apply {
-                orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = dp(60)
-                setPadding(dp(16), dp(8), dp(16), dp(8))
-                background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), shape, mask)
+                minimumHeight = dp(52)
+                background = RippleDrawable(ColorStateList.valueOf(0x22FFFFFF), null, android.graphics.drawable.ColorDrawable(Color.WHITE))
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
@@ -255,41 +296,37 @@ object GlassDialog {
                     paints.forEachIndexed { j, paint -> paint(j == chosen) }
                 }
             }
-            val paint: (Boolean) -> Unit = { on ->
-                shape.setColor(if (on) Color.argb(41, 143, 211, 220) else Color.argb(15, 255, 255, 255))
-                shape.setStroke(dp(1), if (on) Color.argb(115, 143, 211, 220) else Color.argb(31, 255, 255, 255))
-                radio.background = GradientDrawable().apply {
-                    this.shape = GradientDrawable.OVAL
-                    setColor(if (on) ACCENT else Color.TRANSPARENT)
-                    setStroke(dp(2), if (on) ACCENT else 0xFFA9C1C5.toInt())
-                }
-                text.typeface = if (on) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            paints += { on: Boolean ->
+                radio.isChecked = on
                 row.isSelected = on
+                if (on) {
+                    confirm.text = withIcon(confirmLabels[i])
+                    confirm.contentDescription = confirmLabels[i]
+                }
             }
-            paints += paint
-            paint(i == chosen)
-            row.addView(radio, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(14) })
-            row.addView(text)
-            root.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+            row.addView(radio, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+            row.addView(label(option, 16f, Palette.onSurface), LinearLayout.LayoutParams(0, -2, 1f))
+            root.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(if (i == 0) 8 else 0) })
         }
+        paints.forEachIndexed { j, paint -> paint(j == chosen) }
 
         val check = android.widget.CheckBox(activity).apply {
             text = checkLabel
-            setTextColor(Color.WHITE)
-            buttonTintList = ColorStateList.valueOf(ACCENT)
+            textSize = 14f
+            setTextColor(Palette.secondaryText)
+            buttonTintList = null
+                buttonDrawable = toggleDrawable(density, round = false)
+            setPadding(dp(8), 0, 0, 0)
             minHeight = dp(48)
         }
-        root.addView(check, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-        root.addView(TextView(activity).apply {
-            text = confirmLabel
-            setTextColor(0xFF06232B.toInt())
-            textSize = 16f
-            typeface = Typeface.DEFAULT_BOLD
+        root.addView(check, LinearLayout.LayoutParams(-1, -2))
+        confirm.apply {
+            typeface = medium
             gravity = Gravity.CENTER
-            minHeight = dp(52)
+            minHeight = dp(56)
             background = GradientDrawable().apply {
-                cornerRadius = dp(26).toFloat()
-                setColor(ACCENT)
+                cornerRadius = dp(999).toFloat()
+                setColor(activity.getColor(R.color.md_primary_container))
             }
             isClickable = true
             isFocusable = true
@@ -297,20 +334,27 @@ object GlassDialog {
                 dialog.dismiss()
                 onConfirm(chosen, check.isChecked)
             }
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        }
+        root.addView(confirm, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
 
         dialog.setContentView(root)
         val w = dialog.window!!
-        w.setBackgroundDrawable(GlassPanelDrawable(density, dp(28).toFloat(), if (blurOk) 182 else 244, true))
+        w.setBackgroundDrawable(GradientDrawable().apply {
+            cornerRadius = dp(28).toFloat()
+            setColor(Palette.alpha(Palette.surfaceContainerHigh, if (blurOk) 204 else 245))
+            setStroke(dp(1), Palette.alpha(Palette.outlineVariant, 77))
+        })
         val screenW = activity.resources.displayMetrics.widthPixels
-        w.setLayout(min(screenW - dp(32), dp(420)), ViewGroup.LayoutParams.WRAP_CONTENT)
+        w.decorView.setPadding(0, 0, 0, 0)
+        root.setPadding(dp(20), dp(12), dp(20), dp(16))
+        w.setLayout(min(screenW - dp(16), dp(480)), ViewGroup.LayoutParams.WRAP_CONTENT)
         w.setGravity(Gravity.BOTTOM)
         val lp = w.attributes
-        lp.y = dp(24)
+        lp.y = dp(8)
         w.attributes = lp
         w.setDimAmount(0.55f)
-        w.setWindowAnimations(android.R.style.Animation_Dialog)
-        if (blurOk && Build.VERSION.SDK_INT >= 31) applyBlur(w, dp(40), dp(12))
+        w.setWindowAnimations(android.R.style.Animation_InputMethod)
+        if (blurOk && Build.VERSION.SDK_INT >= 31) applyBlur(w, dp(24), dp(8))
         dialog.show()
         return dialog
     }
@@ -347,7 +391,7 @@ object GlassDialog {
         val badge = FrameLayout(activity).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.argb(46, 143, 211, 220))
+                setColor(Palette.alpha(Palette.primary, 46))
             }
         }
         badge.addView(
@@ -361,23 +405,23 @@ object GlassDialog {
 
         root.addView(TextView(activity).apply {
             text = title
-            setTextColor(Color.WHITE)
+            setTextColor(Palette.onSurface)
             textSize = 20f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         })
 
         // linha de estado: "Verificando…", "Pronto para instalar", erro
         val statusView = TextView(activity).apply {
             textSize = 14f
-            setTextColor(0xFFC5CDCF.toInt())
+            setTextColor(Palette.secondaryText)
             visibility = View.GONE
         }
         root.addView(statusView, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4) })
 
         val percentView = TextView(activity).apply {
-            setTextColor(Color.WHITE)
+            setTextColor(Palette.onSurface)
             textSize = 48f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             includeFontPadding = false
         }
         root.addView(percentView, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8) })
@@ -390,7 +434,7 @@ object GlassDialog {
         val applyStats: (String, String, String) -> Unit
         if (compact) {
             val summary = TextView(activity).apply {
-                setTextColor(Color.WHITE)
+                setTextColor(Palette.onSurface)
                 textSize = 14f
                 text = "–"
             }
@@ -401,15 +445,15 @@ object GlassDialog {
             root.addView(statsRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
             fun stat(label: CharSequence, accent: Boolean, weight: Float): TextView {
                 val value = TextView(activity).apply {
-                    setTextColor(if (accent) 0xFFA6E1E9.toInt() else Color.WHITE)
+                    setTextColor(if (accent) Palette.primary else Color.WHITE)
                     textSize = 15f
-                    typeface = if (accent) Typeface.DEFAULT_BOLD else Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    typeface = if (accent) android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL) else android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                     maxLines = 1
                     text = "–"
                 }
                 val caption = TextView(activity).apply {
                     text = label
-                    setTextColor(0xFFC5CDCF.toInt())
+                    setTextColor(Palette.secondaryText)
                     textSize = 12f
                 }
                 val column = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
@@ -432,7 +476,7 @@ object GlassDialog {
             this.text = text
             setTextColor(color)
             textSize = 15f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             gravity = Gravity.CENTER
             minHeight = dp(48)
             setPadding(dp(20), dp(10), dp(20), dp(10))
@@ -459,7 +503,7 @@ object GlassDialog {
         buttons.addView(cancelBtn)
         buttons.addView(retryBtn, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
         // esconde a janela sem parar o download
-        val hideBtn = pill(hide, ACCENT, Color.argb(51, 143, 211, 220))
+        val hideBtn = pill(hide, ACCENT, Palette.alpha(Palette.primary, 51))
         hideBtn.setOnClickListener {
             dialog.hide()
             onHide()
@@ -477,7 +521,7 @@ object GlassDialog {
         dialog.setContentView(root)
         val w = dialog.window!!
         w.setBackgroundDrawable(
-            GlassPanelDrawable(density, dp(28).toFloat(), if (blurOk) 182 else 244, true)
+            GlassPanelDrawable(density, dp(24).toFloat(), if (blurOk) 182 else 244, true)
         )
         val screenW = activity.resources.displayMetrics.widthPixels
         w.setLayout(min(screenW - dp(48), dp(360)), ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -515,7 +559,7 @@ private class GlassPanelDrawable(
 ) : Drawable() {
 
     private val inset = 5f * density
-    private val tint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(tintAlpha, 12, 20, 28) }
+    private val tint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Palette.alpha(Palette.surfaceContainer, tintAlpha) }
     private val sheen = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -527,6 +571,7 @@ private class GlassPanelDrawable(
 
     override fun onBoundsChange(b: Rect) {
         super.onBoundsChange(b)
+        rim.color = Palette.outlineVariant
         val white = { a: Int -> Color.argb(a, 255, 255, 255) }
         rect.set(b)
         val half = rim.strokeWidth / 2f
@@ -535,11 +580,6 @@ private class GlassPanelDrawable(
         sheenRect.set(b.left + inset, b.top + inset, b.right - inset, sheenBottom)
         sheen.shader = LinearGradient(
             0f, b.top.toFloat(), 0f, sheenBottom, white(34), white(0), Shader.TileMode.CLAMP
-        )
-        rim.shader = LinearGradient(
-            b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(),
-            intArrayOf(white(if (softRim) 105 else 150), white(if (softRim) 16 else 22), white(if (softRim) 64 else 95)),
-            floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
         )
     }
 
@@ -578,7 +618,7 @@ class ProgressHandle internal constructor(
         val text = "$p%"
         percentView.text = SpannableString(text).apply {
             setSpan(RelativeSizeSpan(0.55f), text.length - 1, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            setSpan(ForegroundColorSpan(0xFFC5CDCF.toInt()), text.length - 1, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(ForegroundColorSpan(Palette.secondaryText), text.length - 1, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         bar.setFraction(p / 100f)
         applyStats(speed, done, left)
@@ -586,7 +626,7 @@ class ProgressHandle internal constructor(
 
     /** Estado em texto sob o título (ex.: "Verificando…"); null esconde. */
     fun setStatus(text: CharSequence?) {
-        statusView.setTextColor(0xFFC5CDCF.toInt())
+        statusView.setTextColor(Palette.secondaryText)
         statusView.text = text ?: ""
         statusView.visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE
     }
@@ -618,7 +658,7 @@ class ProgressHandle internal constructor(
 internal class GlassProgressBar(context: Context) : View(context) {
     private val d = resources.displayMetrics.density
     private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(64, 255, 255, 255) }
-    private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(50, 143, 211, 220) }
+    private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Palette.alpha(Palette.primary, 50) }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
     private var fraction = 0f
@@ -640,7 +680,7 @@ internal class GlassProgressBar(context: Context) : View(context) {
         rect.set(0f, top - g, minOf(w, right + g), top + h + g)
         canvas.drawRoundRect(rect, h / 2f + g, h / 2f + g, glow)
         fill.shader = LinearGradient(
-            0f, 0f, right, 0f, 0xFF5FB7C6.toInt(), 0xFFA6E1E9.toInt(), Shader.TileMode.CLAMP
+            0f, 0f, right, 0f, Palette.primary, Palette.primary, Shader.TileMode.CLAMP
         )
         rect.set(0f, top, right, top + h)
         canvas.drawRoundRect(rect, h / 2f, h / 2f, fill)

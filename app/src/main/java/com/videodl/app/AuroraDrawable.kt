@@ -53,16 +53,8 @@ class AuroraDrawable(private val context: Context) : Drawable(), Animatable {
     }
 
     // As posições "casa" também estão no bg_app.xml (fundo da janela na abertura).
-    private val blobs = listOf(
-        // verde-água (topo esquerdo): fica sempre na parte de cima
-        Blob(0.14f, 0.10f, 0.95f, 0x2FE0CB, 0x7A, 0.30f, 0.12f, 1, 2, 0.10f),
-        // violeta (direita, meio): passeia pela faixa do meio
-        Blob(0.96f, 0.42f, 0.80f, 0x9D6BFF, 0x8C, 0.34f, 0.20f, 2, 1, 0.16f),
-        // azul (embaixo, esquerda): sobe até o meio e volta
-        Blob(0.08f, 0.86f, 0.85f, 0x3D8BFF, 0x85, 0.30f, 0.20f, 1, 3, 0.12f),
-        // rosado (embaixo, direita): fica sempre na parte de baixo
-        Blob(0.92f, 0.94f, 0.60f, 0xFF5FAE, 0x6E, 0.34f, 0.18f, 3, 2, 0.18f)
-    )
+    // visual neutro: sem brilhos coloridos (e, sem eles, nada para animar)
+    private val blobs = emptyList<Blob>()
 
     /** Aba atual (0..3), animada. Em 0 o fundo é idêntico ao do bg_app.xml. */
     private var tabPos = 0f
@@ -100,6 +92,7 @@ class AuroraDrawable(private val context: Context) : Drawable(), Animatable {
     // ---- ciclo de vida ----
 
     override fun start() {
+        if (blobs.isEmpty()) return
         if (!canAnimate()) {
             if (animator.isStarted && !animator.isPaused) animator.pause()
             phase = 0f
@@ -163,9 +156,9 @@ class AuroraDrawable(private val context: Context) : Drawable(), Animatable {
         if (w <= 0f || h <= 0f) return
 
         // base azul-petróleo quase preta (de cima para baixo), igual ao bg_app.xml
-        basePaint.shader = LinearGradient(
-            0f, bounds.top.toFloat(), 0f, bounds.bottom.toFloat(),
-            Color.parseColor("#0C1B24"), Color.parseColor("#04070A"),
+        basePaint.shader = RadialGradient(
+            w / 2f, bounds.top.toFloat(), h * 0.6f,
+            Palette.surface, Palette.surface,
             Shader.TileMode.CLAMP
         )
 

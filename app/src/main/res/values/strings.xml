@@ -9,13 +9,13 @@
     <string name="howto_sub">No login · Free · No sign-up</string>
     <string name="step_share">Tap Share</string>
     <string name="step_copy">Copy the link</string>
-    <string name="step_open">Open YutaDL</string>
+    <string name="step_open">Open the app</string>
     <string name="nav_home">Home</string>
     <string name="nav_history">History</string>
     <string name="nav_format">Format</string>
     <string name="nav_settings">Settings</string>
     <string name="history_hint">Tap to open. Long-press to select and delete.</string>
-    <string name="history_empty">No downloads yet.</string>
+    <string name="history_empty">No downloads yet</string>
     <string name="format_hint">Applies to your next downloads.</string>
     <string name="fmt_best">MP4 video (best quality)</string>
     <string name="fmt_720">MP4 video up to 720p (smaller file)</string>
@@ -29,17 +29,17 @@
     <string name="contact_title">Contact</string>
     <string name="contact_sub">Questions, suggestions or a problem? Reach out here.</string>
     <string name="files_saved_note">Files are saved to your phone\'s Download folder.</string>
-    <string name="tut_welcome_title">Welcome to YutaDL</string>
-    <string name="tut_welcome_body">Download videos, audio and photos. No login.</string>
-    <string name="tut_share_title">Copy the link and open the app</string>
-    <string name="tut_share_body">It fills in by itself. Or tap Share in the other app and choose YutaDL.</string>
+    <string name="tut_welcome_title">Download videos and audio in seconds</string>
+    <string name="tut_welcome_body">Free, no login and no watermark.</string>
+    <string name="tut_share_title">Copy the link and open YutaDL</string>
+    <string name="tut_share_body">The link is detected automatically. Or tap Share in the other app and choose YutaDL.</string>
     <string name="tut_format_title">Choose the format</string>
-    <string name="tut_format_body">Just for this video, or check the box to make it the default.</string>
-    <string name="tut_history_title">Everything in History</string>
-    <string name="tut_history_body">Tap to open, use ⋮ for more actions and long-press to delete several.</string>
-    <string name="tut_update_title">You can leave the app</string>
-    <string name="tut_update_body">Progress stays in the notification, where you can cancel.</string>
-    <string name="tut_skip">Skip</string>
+    <string name="tut_format_body">High-quality MP4, 720p or audio only. You can change it anytime.</string>
+    <string name="tut_history_title">Your downloads are in History</string>
+    <string name="tut_history_body">Tap to open, use the three-dot menu for more options and long-press to select several and delete.</string>
+    <string name="tut_update_title">Keep using your phone</string>
+    <string name="tut_update_body">The download continues in the background. Track or cancel it from the notification.</string>
+    <string name="tut_skip">Skip tutorial</string>
     <string name="tut_next">Next</string>
     <string name="tut_start">Get started</string>
     <string name="status_starting">Starting engine...</string>
@@ -67,7 +67,7 @@
     <string name="toast_cant_open_link">Couldn\'t open the link.</string>
     <string name="toast_cant_open_file">Couldn\'t open it (the file may have been deleted).</string>
     <string name="settings_updating">Updating...</string>
-    <string name="settings_updated">yt-dlp updated.</string>
+    <string name="settings_updated">✓ yt-dlp updated.</string>
     <string name="settings_update_failed">Failed: %1$s</string>
     <string name="preview_loading">Fetching preview...</string>
     <string name="preview_default_video">Video</string>
@@ -98,7 +98,7 @@
         <item quantity="other">%1$d selected</item>
     </plurals>
     <plurals name="del_sel_title">
-        <item quantity="one">Delete %1$d item?</item>
+        <item quantity="one">Delete this item?</item>
         <item quantity="other">Delete %1$d items?</item>
     </plurals>
     <plurals name="del_all_message">
@@ -112,7 +112,7 @@
     <string name="btn_app_update">Check for app update</string>
     <string name="app_version">App version: %1$s</string>
     <string name="app_checking">Checking…</string>
-    <string name="app_up_to_date">You already have the latest version.</string>
+    <string name="app_up_to_date">✓ You already have the latest version.</string>
     <string name="app_check_failed">Couldn\'t check. Try again later.</string>
     <string name="app_new_title">Version %1$s available</string>
     <string name="app_new_body">Your version is %1$s. Update now? Download size: %2$d MB.</string>
@@ -121,4 +121,16 @@
     <string name="app_downloading">Downloading… %1$d%%</string>
     <string name="app_download_failed">Download failed. Try again.</string>
     <string name="app_allow_install">Allow installs and come back to continue.</string>
+    <string name="history_empty_sub">Paste a link or share from another app to start</string>
+    <string name="btn_done">✓ Updated</string>
+    <string name="tut_counter">%1$d of %2$d</string>
+    <string name="tut_counter_cd">Step %1$d of %2$d</string>
+    <plurals name="deleted_downloads">
+        <item quantity="one">%1$d download deleted.</item>
+        <item quantity="other">%1$d downloads deleted.</item>
+    </plurals>
+    <plurals name="saved_files">
+        <item quantity="one">Saved to Downloads: %1$d file</item>
+        <item quantity="other">Saved to Downloads: %1$d files</item>
+    </plurals>
 </resources>

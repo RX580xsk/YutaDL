@@ -46,17 +46,20 @@ class GlassSurface(private val view: ViewGroup, cornerPx: Float = 0f) {
     var backdrop: Drawable? = null
 
     private val density = view.resources.displayMetrics.density
-    private val radius = if (cornerPx > 0f) cornerPx else 24f * density
+    private val radius = if (cornerPx > 0f) cornerPx else 20f * density
     private val sheenInset = 5f * density
+
+    private val cardColor get() =
+        if (view.id == R.id.howCard) Palette.surfaceContainer else Palette.surfaceContainerHigh
 
     private val tintPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val fallbackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(0xB3, 0x12, 0x1C, 0x24)
+        color = cardColor
     }
     private val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 1.2f * density
+        strokeWidth = 1f * density
     }
     private val rimRect = RectF()
     private val sheenRect = RectF()
@@ -145,7 +148,7 @@ class GlassSurface(private val view: ViewGroup, cornerPx: Float = 0f) {
         // escurecimento leve, um pouco mais forte embaixo (dá peso ao card)
         tintPaint.shader = LinearGradient(
             0f, 0f, 0f, hf,
-            Color.argb(132, 6, 12, 18), Color.argb(166, 4, 9, 14),
+            Palette.alpha(cardColor, 220), Palette.alpha(cardColor, 220),
             Shader.TileMode.CLAMP
         )
 
@@ -153,13 +156,13 @@ class GlassSurface(private val view: ViewGroup, cornerPx: Float = 0f) {
         sheenRect.set(sheenInset, sheenInset, wf - sheenInset, hf * 0.38f)
         sheenPaint.shader = LinearGradient(
             0f, sheenRect.top, 0f, sheenRect.bottom,
-            white(30), white(0), Shader.TileMode.CLAMP
+            white(8), white(0), Shader.TileMode.CLAMP
         )
 
         // borda de luz: forte no canto superior esquerdo, fraca no meio, média embaixo à direita
         rimPaint.shader = LinearGradient(
             0f, 0f, wf, hf,
-            intArrayOf(white(150), white(22), white(95)),
+            intArrayOf(white(24), Palette.alpha(Palette.outlineVariant, 51), Palette.alpha(Palette.outlineVariant, 51)), // brilho só no topo
             floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
         )
         val inset = rimPaint.strokeWidth / 2f
@@ -184,7 +187,7 @@ class GlassSurface(private val view: ViewGroup, cornerPx: Float = 0f) {
         canvas.drawRect(0f, 0f, w, h, if (sampled) tintPaint else fallbackPaint)
 
         if (selProgress > 0f) {
-            accentFill.color = Color.argb((72 * selProgress).toInt(), 143, 211, 220)
+            accentFill.color = Palette.alpha(Palette.primary, (72 * selProgress).toInt())
             canvas.drawRect(0f, 0f, w, h, accentFill)
         }
 
@@ -194,7 +197,7 @@ class GlassSurface(private val view: ViewGroup, cornerPx: Float = 0f) {
         canvas.drawRoundRect(rimRect, rr, rr, rimPaint)
 
         if (selProgress > 0f) {
-            accentRim.color = Color.argb((235 * selProgress).toInt(), 143, 211, 220)
+            accentRim.color = Palette.alpha(Palette.primary, (235 * selProgress).toInt())
             val ar = radius - accentRim.strokeWidth / 2f
             canvas.drawRoundRect(accentRect, ar, ar, accentRim)
         }

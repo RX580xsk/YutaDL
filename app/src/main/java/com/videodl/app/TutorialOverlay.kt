@@ -15,7 +15,7 @@ import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
 
 /** Um passo do tutorial. [tab] é a aba que aparece (desfocada) atrás do painel. */
-data class TutorialStep(val art: () -> View, val title: String, val body: String, val tab: Int)
+data class TutorialStep(val art: () -> View, val title: String, val body: String, val tab: Int, val extra: (() -> View)? = null)
 
 /**
  * Tutorial de primeira abertura: um painel de vidro escuro sobre a tela, com passos,
@@ -28,15 +28,17 @@ class TutorialOverlay(
     private val onFinished: () -> Unit
 ) : FrameLayout(context) {
 
-    private val accent = Color.parseColor("#8FD3DC")
+    private val accent = Palette.secondaryContainer
     private val density = resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).toInt()
 
     private val panel = LinearLayout(context)
     private val artView = FrameLayout(context)
+    private val extraView = FrameLayout(context)
     private val titleView = TextView(context)
     private val bodyView = TextView(context)
     private val dotsRow = LinearLayout(context)
+    private val counter = TextView(context)
     private val skipBtn = TextView(context)
     private val nextBtn = MaterialButton(context)
     private val dots = mutableListOf<View>()
@@ -46,44 +48,46 @@ class TutorialOverlay(
     init {
         isClickable = true   // engole os toques: nada por trás reage
         isFocusable = true
-        setBackgroundColor(Color.argb(190, 5, 12, 16))
+        setBackgroundColor(Color.argb(179, 0, 0, 0))
         translationZ = 200f
 
         panel.orientation = LinearLayout.VERTICAL
         panel.gravity = Gravity.CENTER_HORIZONTAL
         panel.setPadding(dp(24), dp(28), dp(24), dp(20))
         panel.background = GradientDrawable().apply {
-            setColor(Color.parseColor("#F2121C24"))
-            setStroke(dp(1), Color.parseColor("#44607A88"))
-            cornerRadius = dp(28).toFloat()
+            setColor(Palette.alpha(Palette.surfaceContainerHigh, 0xF2))
+            setStroke(dp(1), Palette.outlineVariant)
+            cornerRadius = dp(24).toFloat()
         }
         addView(panel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER).apply {
             marginStart = dp(24); marginEnd = dp(24)
         })
 
         // um pedaço da interface para cada passo
-        artView.minimumHeight = dp(170)
+        artView.minimumHeight = dp(116)
         artView.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         panel.addView(artView, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
 
-        titleView.setTextColor(Color.WHITE)
+        titleView.setTextColor(Palette.onSurface)
         titleView.textSize = 22f
         titleView.setTypeface(titleView.typeface, android.graphics.Typeface.BOLD)
         titleView.gravity = Gravity.CENTER
         panel.addView(titleView, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(20) })
+        ).apply { topMargin = dp(24) })
 
-        bodyView.setTextColor(Color.parseColor("#C5CDCF"))
+        bodyView.setTextColor(Palette.secondaryText)
         bodyView.textSize = 15f
         bodyView.gravity = Gravity.CENTER
         bodyView.setLineSpacing(dp(3).toFloat(), 1f)
-        bodyView.minLines = 5   // altura estável entre os passos
         panel.addView(bodyView, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = dp(10) })
+
+        extraView.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        panel.addView(extraView, LinearLayout.LayoutParams(-1, -2))
 
         dotsRow.orientation = LinearLayout.HORIZONTAL
         dotsRow.gravity = Gravity.CENTER
@@ -94,6 +98,10 @@ class TutorialOverlay(
                 marginStart = dp(4); marginEnd = dp(4)
             })
         }
+        counter.textSize = 12f
+        counter.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL))
+        counter.setTextColor(Palette.onSurfaceVariant)
+        dotsRow.addView(counter, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(12) })
         panel.addView(dotsRow, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = dp(18) })
@@ -103,16 +111,20 @@ class TutorialOverlay(
         buttons.gravity = Gravity.CENTER_VERTICAL
 
         skipBtn.setText(R.string.tut_skip)
-        skipBtn.setTextColor(Color.parseColor("#9FB0B4"))
-        skipBtn.textSize = 15f
-        skipBtn.setPadding(dp(8), dp(14), dp(16), dp(14))
+        skipBtn.setTextColor(Palette.secondaryText)
+        skipBtn.textSize = 14f
+        skipBtn.gravity = Gravity.CENTER_VERTICAL
+        skipBtn.includeFontPadding = false
+        skipBtn.translationY = density
+        skipBtn.minHeight = dp(52)
+        skipBtn.setPadding(dp(8), 0, dp(16), 0)
         skipBtn.setOnClickListener { finish() }
         buttons.addView(skipBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
         nextBtn.backgroundTintList = ColorStateList.valueOf(accent)
-        nextBtn.setTextColor(Color.parseColor("#062429"))
+        nextBtn.setTextColor(context.getColor(R.color.md_on_secondary_container))
         nextBtn.textSize = 16f
-        nextBtn.cornerRadius = dp(28)
+        nextBtn.cornerRadius = dp(999)
         nextBtn.isAllCaps = false
         nextBtn.minimumWidth = dp(150)
         nextBtn.setOnClickListener { next() }
@@ -145,7 +157,7 @@ class TutorialOverlay(
 
     private fun go(to: Int, dir: Int) {
         if (closing) return
-        val group = listOf<View>(artView, titleView, bodyView)
+        val group = listOf<View>(artView, titleView, bodyView, extraView)
         group.forEach {
             it.animate().alpha(0f).translationX(-dir * dp(22).toFloat()).setDuration(110).start()
         }
@@ -164,19 +176,32 @@ class TutorialOverlay(
         val s = steps[i]
         artView.removeAllViews()
         artView.addView(s.art(), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        extraView.removeAllViews()
+        s.extra?.let { extraView.addView(it()) }
+        // altura estável entre os passos de texto
+        bodyView.minLines = if (s.extra == null) 3 else 0
         titleView.text = s.title
         bodyView.text = s.body
         val last = i == steps.lastIndex
         nextBtn.setText(if (last) R.string.tut_start else R.string.tut_next)
         skipBtn.visibility = if (last) View.INVISIBLE else View.VISIBLE
+        counter.text = context.getString(R.string.tut_counter, i + 1, steps.size)
+        counter.contentDescription = context.getString(R.string.tut_counter_cd, i + 1, steps.size)
         dots.forEachIndexed { n, d ->
             val on = n == i
-            d.layoutParams = (d.layoutParams as LinearLayout.LayoutParams).apply {
-                width = if (on) dp(22) else dp(8)
+            val target = if (on) dp(22) else dp(8)
+            val from = d.layoutParams.width
+            if (from != target) android.animation.ValueAnimator.ofInt(from, target).apply {
+                duration = 200
+                interpolator = android.view.animation.DecelerateInterpolator()
+                addUpdateListener {
+                    d.layoutParams = d.layoutParams.apply { width = it.animatedValue as Int }
+                }
+                start()
             }
             d.background = GradientDrawable().apply {
                 cornerRadius = dp(4).toFloat()
-                setColor(if (on) accent else Color.parseColor("#44FFFFFF"))
+                setColor(if (on) context.getColor(R.color.md_primary_container) else Color.parseColor("#66FFFFFF"))
             }
         }
         onStepShown(s.tab)

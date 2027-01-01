@@ -20,8 +20,8 @@ android {
         applicationId = "com.videodl.app"
         minSdk = 29
         targetSdk = 34
-        versionCode = 12
-        versionName = "1.11"
+        versionCode = 13
+        versionName = "1.12"
     }
 
     // gera três APKs: arm64, armv7 e universal (os dois juntos)

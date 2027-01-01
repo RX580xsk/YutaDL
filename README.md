@@ -37,6 +37,7 @@ Files are saved to your phone's **Download** folder.
 - Format for a single video, or saved as the default
 - History with search, size, date and duration, and actions to share, open the folder, download again or delete
 - Videos and audio open in the phone's player
+- Material You dynamic color on Android 12+, with a soft blue fallback on older versions
 - Formats: **MP4 (best quality)**, **MP4 up to 720p** (smaller file) and **audio only (MP3)**
 - Download history with multi-select and delete, in a glass-style interface
 - **In-app updates:** the app checks GitHub Releases and updates itself (**Settings > Check for app update**)

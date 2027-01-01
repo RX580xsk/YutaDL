@@ -33,12 +33,12 @@ class GlassNavBar @JvmOverloads constructor(
     var backdrop: View? = null
 
     private val density = resources.displayMetrics.density
-    private val darkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(70, 8, 16, 18) }
+    private val darkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(70, 28, 28, 30) }
     private val tintPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 1.3f * density
+        strokeWidth = 1f * density
     }
     private val rimRect = RectF()
     private val sheenRect = RectF()
@@ -46,7 +46,7 @@ class GlassNavBar @JvmOverloads constructor(
     private var blurActive = false
     private val loc = IntArray(2)
     private val srcLoc = IntArray(2)
-    private val blurPx = 10f * density
+    private val blurPx = 24f * density
 
     init {
         setWillNotDraw(false)
@@ -85,11 +85,11 @@ class GlassNavBar @JvmOverloads constructor(
         val white = { a: Int -> Color.argb(a, 255, 255, 255) }
 
         tintPaint.shader = if (blurActive) {
-            LinearGradient(0f, 0f, 0f, h, intArrayOf(white(28), white(8)), null, Shader.TileMode.CLAMP)
+            LinearGradient(0f, 0f, 0f, h, intArrayOf(Palette.alpha(Palette.surfaceContainer, 0xBF), Palette.alpha(Palette.surfaceContainer, 0xBF)), null, Shader.TileMode.CLAMP)
         } else {
             LinearGradient(
                 0f, 0f, 0f, h,
-                intArrayOf(Color.argb(238, 34, 48, 53), Color.argb(238, 22, 32, 36)),
+                intArrayOf(Palette.alpha(Palette.surfaceContainer, 238), Palette.alpha(Palette.surfaceContainer, 238)),
                 null, Shader.TileMode.CLAMP
             )
         }
@@ -102,8 +102,8 @@ class GlassNavBar @JvmOverloads constructor(
         )
 
         rimPaint.shader = LinearGradient(
-            0f, 0f, w, h,
-            intArrayOf(white(175), white(24), white(125)),
+            0f, 0f, 0f, h,
+            intArrayOf(androidx.core.graphics.ColorUtils.compositeColors(white(20), Palette.outlineVariant), Palette.outlineVariant, Palette.outlineVariant),
             floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
         )
         val inset = rimPaint.strokeWidth / 2f
@@ -121,10 +121,9 @@ class GlassNavBar @JvmOverloads constructor(
         }
         val w = width.toFloat()
         val h = height.toFloat()
-        if (blurActive) canvas.drawRect(0f, 0f, w, h, darkPaint)
         canvas.drawRect(0f, 0f, w, h, tintPaint)
-        canvas.drawRoundRect(sheenRect, h / 2f, h / 2f, sheenPaint)
-        canvas.drawRoundRect(rimRect, rimRect.height() / 2f, rimRect.height() / 2f, rimPaint)
+        val corner = h / 2f
+        canvas.drawRoundRect(rimRect, corner, corner, rimPaint)
     }
 
     @RequiresApi(31)
@@ -135,7 +134,7 @@ class GlassNavBar @JvmOverloads constructor(
         val n = node ?: RenderNode("glassBackdrop").also {
             val blur = RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP)
             val sat = RenderEffect.createColorFilterEffect(
-                ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.35f) })
+                ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.8f) })
             )
             it.setRenderEffect(RenderEffect.createChainEffect(sat, blur))
             node = it

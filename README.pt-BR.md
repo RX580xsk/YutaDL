@@ -37,6 +37,7 @@ Os arquivos são salvos na pasta **Download** do celular.
 - Formato só para um vídeo, ou salvo como padrão
 - Histórico com busca, tamanho, data e duração, e ações para compartilhar, abrir a pasta, baixar de novo ou apagar
 - Vídeos e áudios abrem no player do celular
+- Cores dinâmicas do Material You no Android 12+, com azul suave nas versões anteriores
 - Formatos: **MP4 (melhor qualidade)**, **MP4 até 720p** (arquivo menor) e **só áudio (MP3)**
 - Histórico dos downloads com seleção múltipla e apagar, em interface de vidro
 - **Atualização dentro do app:** o YutaDL consulta as Releases do GitHub e se atualiza sozinho (**Ajustes > Procurar atualização do app**)

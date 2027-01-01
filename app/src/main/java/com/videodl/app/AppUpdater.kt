@@ -147,7 +147,7 @@ class AppUpdater(
 
     private fun setBusy(value: Boolean) {
         busy = value
-        button.isEnabled = !value
+        (button as com.google.android.material.button.MaterialButton).setBusy(value, R.string.app_checking)
     }
 
     private fun open(url: String, from: Long = 0L): HttpURLConnection =
@@ -254,7 +254,7 @@ class AppUpdater(
             setTextColor(color)
             textSize = size
         }
-        val body = label(short, 0xFFC5CDCF.toInt(), 14f)
+        val body = label(short, Palette.secondaryText, 14f)
         val maxHeight = (activity.resources.displayMetrics.heightPixels * 0.3f).toInt()
         val scroll = object : ScrollView(activity) {
             override fun onMeasure(widthSpec: Int, heightSpec: Int) {
@@ -264,11 +264,11 @@ class AppUpdater(
         scroll.addView(body)
         val box = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         box.addView(label(activity.getString(R.string.update_news), Color.WHITE, 15f).apply {
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         })
         box.addView(scroll)
         if (full != short) {
-            val toggle = label(activity.getString(R.string.update_see_all), 0xFF8FD3DC.toInt(), 14f)
+            val toggle = label(activity.getString(R.string.update_see_all), Palette.primary, 14f)
             toggle.gravity = Gravity.CENTER_VERTICAL
             toggle.minHeight = dp(40)
             var open = false

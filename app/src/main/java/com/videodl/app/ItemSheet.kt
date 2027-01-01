@@ -38,13 +38,13 @@ object ItemSheet {
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(10), dp(22), dp(20))
-            val r = dp(28).toFloat()
+            val r = dp(24).toFloat()
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xF7142A33.toInt(), 0xF7161A2E.toInt(), 0xF7281A30.toInt())
+                intArrayOf(Palette.alpha(Palette.surfaceContainerHigh, 0xF5), Palette.alpha(Palette.surfaceContainerHigh, 0xF5))
             ).apply {
                 cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
-                setStroke(dp(1), 0x40C8E6F0)
+                setStroke(dp(1), 0x40FFFFFF)
             }
         }
         root.setOnApplyWindowInsetsListener { v, insets ->
@@ -79,9 +79,9 @@ object ItemSheet {
             text = title
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            setTextColor(Color.WHITE)
+            setTextColor(Palette.onSurface)
             textSize = 15f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         })
         val line = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -91,7 +91,7 @@ object ItemSheet {
         line.addView(TextView(activity).apply {
             text = detail
             textSize = 12f
-            setTextColor(0xFFB9C4D4.toInt())
+            setTextColor(Palette.secondaryText)
         }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
         texts.addView(line, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4) })
         info.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
@@ -111,7 +111,7 @@ object ItemSheet {
 
         actions.forEach { action ->
             if (action.danger) {
-                root.addView(View(activity).apply { setBackgroundColor(0x33C8DCF0) },
+                root.addView(View(activity).apply { setBackgroundColor(0x33FFFFFF) },
                     LinearLayout.LayoutParams(-1, dp(1)).apply { setMargins(0, dp(6), 0, dp(6)) })
             }
             val color = if (action.danger) 0xFFFF8A80.toInt() else Color.WHITE

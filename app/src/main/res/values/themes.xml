@@ -1,6 +1,9 @@
 <resources>
     <style name="Theme.YutaDL" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="colorPrimary">@color/accent</item>
+        <item name="colorPrimary">@color/md_primary</item>
+        <item name="colorOnPrimary">@color/md_on_primary</item>
+        <item name="colorSurface">@color/md_surface_container_high</item>
+        <item name="colorOnSurface">@color/md_on_surface</item>
         <item name="android:windowBackground">@drawable/bg_app</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

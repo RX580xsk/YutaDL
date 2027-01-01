@@ -41,4 +41,7 @@
     <string name="update_banner_downloading">Downloading update… %1$d%%</string>
     <string name="update_banner_ready">Update ready · Install</string>
     <string name="update_banner_failed">Update failed · Tap to see</string>
+    <string name="use_mp4">Use MP4</string>
+    <string name="use_mp4_720">Use MP4 720p</string>
+    <string name="use_mp3">Use MP3</string>
 </resources>

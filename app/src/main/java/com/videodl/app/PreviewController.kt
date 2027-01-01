@@ -60,7 +60,7 @@ class PreviewController(
     private val onPlay: (String) -> Unit,
     private val onSkip: () -> Unit
 ) {
-    private class Result(val title: String, val meta: String, val duration: String, val bmp: Bitmap?)
+    private class Result(val title: String, val meta: String, val duration: String, val bmp: Bitmap?, val photo: Boolean = false)
 
     private val box: android.widget.LinearLayout = activity.findViewById(R.id.previewBox)
     private val frame: FrameLayout = activity.findViewById(R.id.previewFrame)
@@ -81,6 +81,10 @@ class PreviewController(
     private var inlineFolder: java.io.File? = null
     private var playbackGeneration = 0
     private var currentBitmap: Bitmap? = null
+
+    /** Título e miniatura da prévia na tela, se houver. */
+    fun summary(): Pair<String, Bitmap?>? =
+        if (box.visibility == View.VISIBLE && currentBitmap != null) titleView.text.toString() to currentBitmap else null
     @Volatile private var shownBitmap = false
 
     // fundo desfocado atrás da capa (preenche as laterais de vídeos verticais)
@@ -104,7 +108,7 @@ class PreviewController(
 
     // linha fina de progresso no pé da prévia enquanto o vídeo toca
     private val progressFill = View(activity).apply {
-        setBackgroundColor(0xFF8FD3DC.toInt())
+        setBackgroundColor(Palette.primary)
         pivotX = 0f
         scaleX = 0f
     }
@@ -131,14 +135,14 @@ class PreviewController(
     private fun slowButton(label: Int, action: () -> Unit) {
         val button = TextView(activity).apply {
             setText(label)
-            setTextColor(Color.WHITE)
+            setTextColor(Palette.onSurface)
             textSize = 14f
             gravity = Gravity.CENTER
             minHeight = (44 * density).toInt()
             background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = 24 * density
-                setColor(0x2493D3DF)
-                setStroke((1 * density).toInt(), 0x59C8E6F0)
+                cornerRadius = 14 * density
+                setColor(0x14FFFFFF)
+                setStroke((1 * density).toInt(), 0x59FFFFFF)
             }
             isClickable = true
             isFocusable = true
@@ -274,7 +278,7 @@ class PreviewController(
                 )
                 val title = fast?.title?.takeIf { it.isNotBlank() && it !in placeholders } ?: full.title
                 val meta = fast?.meta?.takeIf { it.isNotBlank() } ?: full.meta
-                val complete = Result(title, meta, full.duration.ifBlank { fast?.duration.orEmpty() }, full.bmp ?: currentBitmap)
+                val complete = Result(title, meta, full.duration.ifBlank { fast?.duration.orEmpty() }, full.bmp ?: currentBitmap, full.photo)
                 cache.put(url, complete)
                 show(complete)
             } else if (!shownAny) {
@@ -307,7 +311,7 @@ class PreviewController(
 
     private fun show(r: Result) {
         hideSlow()
-        playButton.visibility = View.VISIBLE
+        playButton.visibility = if (r.photo) View.GONE else View.VISIBLE
         box.visibility = View.VISIBLE
         titleView.text = r.title
         metaView.text = r.meta
@@ -325,7 +329,7 @@ class PreviewController(
                 val fw = if (frame.width > 0) frame.width
                 else activity.resources.displayMetrics.widthPixels - (84 * density).toInt()
                 val h = (fw.toFloat() * bmp.height / bmp.width)
-                    .coerceIn(120f * density, 320f * density).toInt()
+                    .coerceIn(120f * density, 220f * density).toInt()
                 setFrameHeight(h)
                 // fundo: cópia minúscula da capa, esticada e desfocada
                 val tw = 64
@@ -417,7 +421,7 @@ class PreviewController(
                     else activity.resources.displayMetrics.widthPixels - (84 * density).toInt()
                     setFrameHeight(
                         (fw.toFloat() * mp.videoHeight / mp.videoWidth)
-                            .coerceIn(120f * density, 320f * density).toInt()
+                            .coerceIn(120f * density, 220f * density).toInt()
                     )
                 }
                 video.start()
@@ -513,8 +517,10 @@ class PreviewController(
     }
 
     private fun slowPath(url: String, haveImage: () -> Boolean): Result? = try {
+        val instagram = url.contains("instagram.com", true) || url.contains("instagr.am", true)
         val info = YoutubeDL.getInstance().getInfo(
             YoutubeDLRequest(url).apply {
+                if (instagram) addOption("--ignore-no-formats-error")
                 addOption("--no-playlist")
                 addOption("--no-warnings")
                 addOption("--socket-timeout", "8")
@@ -523,7 +529,8 @@ class PreviewController(
         )
         val bmp = if (haveImage()) null
         else info.thumbnail?.let { t -> httpGet(t)?.let { decode(it) } }
-        Result(info.title ?: activity.getString(R.string.preview_default_video), info.uploader ?: "", formatDuration(info.duration.toLong()), bmp)
+        Result(info.title ?: activity.getString(R.string.preview_default_video), info.uploader ?: "", formatDuration(info.duration.toLong()), bmp,
+            instagram && info.formats.isNullOrEmpty())
     } catch (e: Exception) {
         null
     }

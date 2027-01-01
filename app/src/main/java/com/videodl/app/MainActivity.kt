@@ -112,13 +112,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var linkHint: TextView
     private lateinit var resultActions: View
 
-    private val accent = Color.parseColor("#8FD3DC")
-    private val tabOff = Color.parseColor("#C5CDCF")
+    private val accent get() = getColor(R.color.md_on_secondary_container)   // item ativo da barra
+    private val tabOff get() = Palette.onSurfaceVariant
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Palette.load(this)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
 
@@ -139,8 +140,40 @@ class MainActivity : AppCompatActivity() {
 
         urlInput = findViewById(R.id.urlInput)
         btn = findViewById(R.id.downloadBtn)
+        btn.backgroundTintList = ContextCompat.getColorStateList(this, R.color.btn_download_tint)
+        // quando os botões do pós-download aparecem, rola até eles ficarem acima da barra
+        val actions = findViewById<View>(R.id.resultActions)
+        var actionsShown = actions.visibility == View.VISIBLE
+        actions.viewTreeObserver.addOnGlobalLayoutListener {
+            val shown = actions.visibility == View.VISIBLE
+            if (shown != actionsShown) {
+                // concluído: "Baixar" e a barra cheia dão lugar aos botões do resultado
+                btn.visibility = if (shown) View.GONE else View.VISIBLE
+                if (shown) {
+                    progress.visibility = View.GONE
+                    val scroll = findViewById<android.widget.ScrollView>(R.id.pageHome)
+                    scroll.post { scroll.smoothScrollTo(0, scroll.getChildAt(0).height) }
+                }
+            }
+            actionsShown = shown
+        }
+        var wasEnabled = btn.isEnabled
+        btn.viewTreeObserver.addOnPreDrawListener {
+            if (btn.isEnabled != wasEnabled) {
+                wasEnabled = btn.isEnabled
+                if (wasEnabled) lightUp(btn)
+            }
+            true
+        }
         progress = findViewById(R.id.progress)
         status = findViewById(R.id.status)
+        status.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                status.visibility = if (s.isNullOrEmpty()) View.GONE else View.VISIBLE
+            }
+        })
         status.setOnClickListener { showDetails() }
         pasteBtn = findViewById(R.id.pasteBtn)
         platformBadge = findViewById(R.id.platformBadge)
@@ -156,6 +189,20 @@ class MainActivity : AppCompatActivity() {
         versionText = findViewById(R.id.versionText)
         updateBtn = findViewById(R.id.updateBtn)
         settingsStatus = findViewById(R.id.settingsStatus)
+        // linhas de status vazias não ocupam espaço
+        listOf(settingsStatus, findViewById<TextView>(R.id.appUpdateStatus)).forEach { line ->
+            line.setPadding(0, 0, 0, dp(8))
+            line.visibility = if (line.text.isEmpty()) View.GONE else View.VISIBLE
+            line.addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: android.text.Editable?) {
+                    line.visibility = if (s.isNullOrEmpty()) View.GONE else View.VISIBLE
+                    // sucesso (✓) em destaque; andamento e erro no tom neutro
+                    line.setTextColor(if (s?.startsWith("✓") == true) Palette.primary else Palette.secondaryText)
+                }
+            })
+        }
 
         onBackPressedDispatcher.addCallback(this, tutorialBack)
         onBackPressedDispatcher.addCallback(this, selectionBack)
@@ -230,7 +277,7 @@ class MainActivity : AppCompatActivity() {
         val art = TutorialArt(this)
         val steps = listOf(
             TutorialStep(art::welcome, getString(R.string.tut_welcome_title),
-                getString(R.string.tut_welcome_body), 0),
+                getString(R.string.tut_welcome_body), 0, art::platforms),
             TutorialStep(art::link, getString(R.string.tut_share_title),
                 getString(R.string.tut_share_body), 0),
             TutorialStep(art::format, getString(R.string.tut_format_title),
@@ -293,7 +340,8 @@ class MainActivity : AppCompatActivity() {
             val b = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
-            content.setPadding(b.left, b.top, b.right, 0)
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            content.setPadding(b.left, b.top, b.right, ime)
             lp.bottomMargin = baseBottom + b.bottom
             nav.layoutParams = lp
             syncLens()
@@ -308,9 +356,9 @@ class MainActivity : AppCompatActivity() {
         scene.onContentChanged = { lens.onBackdropChanged() }
         tabs.forEachIndexed { i, t -> t.setOnClickListener { select(i, true) } }
         nav.doOnLayout {
-            val pad = dp(6)
+            val pad = dp(5)
             tabW = (nav.width - 2 * pad) / 3
-            lensW = minOf(tabW, dp(108))
+            lensW = tabW
             lens.setRest(lensW.toFloat(), (nav.height - 2 * pad).toFloat(), dp(32))
             syncLens()
             select(current, false)
@@ -340,17 +388,94 @@ class MainActivity : AppCompatActivity() {
         if (v is ViewGroup) for (i in 0 until v.childCount) collectGlass(v.getChildAt(i))
     }
 
+    /** Brilho curto em primary no ícone depois de colar. */
+    private fun flashPasteIcon() {
+        android.animation.ValueAnimator.ofArgb(Palette.primary, Palette.onSurfaceVariant).apply {
+            duration = 200
+            addUpdateListener { pasteBtn.imageTintList = ColorStateList.valueOf(it.animatedValue as Int) }
+            start()
+        }
+    }
+
+    private fun lightUp(button: View) {
+        val original = button.backgroundTintList ?: return
+        android.animation.ValueAnimator.ofArgb(
+            original.getColorForState(intArrayOf(-android.R.attr.state_enabled), Palette.surfaceContainerHigh),
+            original.getColorForState(intArrayOf(android.R.attr.state_enabled), Palette.primary)
+        ).apply {
+            duration = 220
+            addUpdateListener { button.backgroundTintList = ColorStateList.valueOf(it.animatedValue as Int) }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    button.backgroundTintList = original
+                }
+            })
+            start()
+        }
+        button.animate().scaleX(1.02f).scaleY(1.02f).setDuration(110).withEndAction {
+            button.animate().scaleX(1f).scaleY(1f).setDuration(130).start()
+        }.start()
+    }
+
+    /** Os blocos da aba sobem e aparecem um depois do outro. */
+    private fun enterStaggered(page: View) {
+        var box = page as? ViewGroup ?: return
+        if (box is android.widget.ScrollView) box = box.getChildAt(0) as? ViewGroup ?: return
+        var order = 0
+        for (n in 0 until box.childCount) {
+            val child = box.getChildAt(n)
+            if (child.visibility != View.VISIBLE) continue
+            child.animate().cancel()
+            child.alpha = 0f
+            child.translationY = dp(16).toFloat()
+            child.animate().alpha(1f).translationY(0f)
+                .setStartDelay(minOf(order++, 7) * 40L).setDuration(300)
+                .setInterpolator(android.view.animation.DecelerateInterpolator(1.8f))
+                .withEndAction { child.animate().startDelay = 0 }.start()
+        }
+    }
+
     private fun select(i: Int, animate: Boolean) {
         if (selecting && i != 1) exitSelection()
         val prev = current
         current = i
+        if (prev != i) dismissSnackbar()
         val moved = animate && prev != i
         aurora.setTab(i, moved)
 
+        val outline = intArrayOf(R.drawable.ic_nav_home, R.drawable.ic_nav_history, R.drawable.ic_nav_settings)
+        val filled = intArrayOf(R.drawable.ic_nav_home_filled, R.drawable.ic_nav_history_filled, R.drawable.ic_nav_settings_filled)
         tabs.forEachIndexed { idx, t ->
+            val icon = t.getChildAt(0) as ImageView
+            val label = t.getChildAt(1) as TextView
             val color = if (idx == i) accent else tabOff
-            (t.getChildAt(0) as ImageView).imageTintList = ColorStateList.valueOf(color)
-            (t.getChildAt(1) as TextView).setTextColor(color)
+            icon.setImageResource(if (idx == i) filled[idx] else outline[idx])
+            label.typeface = android.graphics.Typeface.create(
+                if (idx == i) "sans-serif-medium" else "sans-serif", android.graphics.Typeface.NORMAL
+            )
+            if (moved && (idx == i || idx == prev)) {
+                android.animation.ValueAnimator.ofArgb(label.currentTextColor, color).apply {
+                    duration = 360
+                    addUpdateListener {
+                        val c = it.animatedValue as Int
+                        icon.imageTintList = ColorStateList.valueOf(c)
+                        label.setTextColor(c)
+                    }
+                    start()
+                }
+            } else {
+                icon.imageTintList = ColorStateList.valueOf(color)
+                label.setTextColor(color)
+            }
+        }
+
+        if (moved) {
+            // o ícone escolhido "enche" com um pequeno salto
+            val icon = tabs[i].getChildAt(0)
+            icon.scaleX = 0.9f
+            icon.scaleY = 0.9f
+            icon.animate().scaleX(1f).scaleY(1f).setDuration(360)
+                .setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
         }
 
         val targetX = (i * tabW + (tabW - lensW) / 2).toFloat()
@@ -364,10 +489,10 @@ class MainActivity : AppCompatActivity() {
         pages.forEachIndexed { idx, p ->
             if (idx == i) {
                 p.visibility = View.VISIBLE
-                if (moved) {
-                    p.alpha = 0f
-                    p.animate().alpha(1f).setDuration(180).start()
-                } else p.alpha = 1f
+                p.animate().cancel()
+                p.translationX = 0f
+                p.alpha = 1f
+                if (moved) enterStaggered(p)
             } else {
                 p.animate().cancel()
                 p.visibility = View.GONE
@@ -459,11 +584,13 @@ class MainActivity : AppCompatActivity() {
         setBtnBusy(true)
         btn.setText(R.string.btn_downloading)
         progress.progress = 0
+        progress.visibility = View.GONE
         status.setText(R.string.status_downloading)
         val fmt = currentFmt()
         showingResult = false
         resultActions.visibility = View.GONE
         lastSaved = emptyList()
+        progress.visibility = View.VISIBLE
 
         // escopo do app: continua mesmo que a tela seja recriada
         DownloadService.scope.launch {
@@ -546,8 +673,13 @@ class MainActivity : AppCompatActivity() {
                         .getMimeTypeFromExtension(f.extension.lowercase()) ?: "video/mp4"
                     // vídeo/áudio: salva só o mais novo (como antes); sem vídeo: salva todas as fotos
                     val media = all.filter { mimeOf(it).startsWith("video/") || mimeOf(it).startsWith("audio/") }
-                    val picked = if (media.isNotEmpty()) listOf(media.maxByOrNull { it.lastModified() }!!)
-                    else all.filter { mimeOf(it).startsWith("image/") }.sortedBy { it.name }
+                    val images = all.filter { mimeOf(it).startsWith("image/") }
+                    val picked = if (isInstagram(url)) {
+                        // salva todos os vídeos e as fotos; descarta a capa que pertence a um vídeo
+                        val videoNames = media.map { it.nameWithoutExtension }.toSet()
+                        (media + images.filter { it.nameWithoutExtension !in videoNames }).sortedBy { it.name }
+                    } else if (media.isNotEmpty()) listOf(media.maxByOrNull { it.lastModified() }!!)
+                    else images.sortedBy { it.name }
                     if (picked.isEmpty()) throw Exception("file not found")
                     val toSave = picked.map { visibleName(it) }
                     DownloadService.checkCancelled()
@@ -559,7 +691,10 @@ class MainActivity : AppCompatActivity() {
                     }
                     saved = true
                     if (toSave.size == 1) getString(R.string.saved_one, toSave[0].name)
-                    else resources.getQuantityString(R.plurals.saved_photos, toSave.size, toSave.size)
+                    else resources.getQuantityString(
+                        if (toSave.all { mimeOf(it).startsWith("image/") }) R.plurals.saved_photos else R.plurals.saved_files,
+                        toSave.size, toSave.size
+                    )
                 } catch (e: Exception) {
                     val hasDetail = synchronized(detail) { detail.isNotEmpty() }
                     if (DownloadService.cancelled) getString(R.string.status_cancelled)
@@ -567,6 +702,13 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             status.text = msg
+            if (!saved && !DownloadService.cancelled) {
+                // link privado, sem internet etc.
+                com.google.android.material.snackbar.Snackbar.make(
+                    findViewById<View>(R.id.root), msg.substringBefore('\n'),
+                    com.google.android.material.snackbar.Snackbar.LENGTH_LONG
+                ).setAnchorView(nav).show()
+            }
             DownloadService.finish(applicationContext, saved, msg, lastSaved.firstOrNull())
             downloading = false
             setBtnBusy(false)
@@ -614,6 +756,9 @@ class MainActivity : AppCompatActivity() {
     private fun isImageUrl(url: String): Boolean =
         Regex("\\.(jpe?g|png|webp|gif)(\\?.*)?$", RegexOption.IGNORE_CASE).containsMatchIn(url.trim())
 
+    private fun isInstagram(url: String): Boolean =
+        Regex("(instagram\\.com|instagr\\.am)", RegexOption.IGNORE_CASE).containsMatchIn(url)
+
     private fun isTiktok(url: String): Boolean =
         url.contains("tiktok", ignoreCase = true) || Regex("/video/\\d{15,}").containsMatchIn(url)
 
@@ -621,6 +766,7 @@ class MainActivity : AppCompatActivity() {
         status.post {
             status.text = text
             progress.progress = 0
+            progress.visibility = View.GONE
         }
     }
 
@@ -633,6 +779,7 @@ class MainActivity : AppCompatActivity() {
      * precisa de JS, então é o primeiro da fila; se falhar, cai no cliente padrão.
      */
     private fun runSmart(url: String, fmt: Int, dir: File, anyFormat: Boolean = false) {
+        if (isInstagram(url)) { runInstagram(url, fmt, dir); return }
         if (!isYoutube(url)) { runYtdlp(url, fmt, dir, anyFormat); return }
         // ordem inicial: com QuickJS o cliente padrão é o melhor; sem ele, android_vr (não precisa de JS)
         val order = if (quickJsPath() != null) listOf<String?>(null, "android_vr")
@@ -659,11 +806,35 @@ class MainActivity : AppCompatActivity() {
         throw lastErr!!
     }
 
+    /** Post do Instagram: primeiro pega as fotos sem baixar nada em vídeo; depois baixa os vídeos, se houver. */
+    private fun runInstagram(url: String, fmt: Int, dir: File) {
+        dir.deleteRecursively(); dir.mkdirs()
+        runYtdlp(url, fmt, dir, anyFormat = true, infoOnly = true)
+        val infos = dir.listFiles().orEmpty().filter { it.name.endsWith(".info.json") }
+        val videos = infos
+            .filter { (JSONObject(it.readText()).optJSONArray("formats")?.length() ?: 0) > 0 }
+            .map { it.name.removeSuffix(".info.json") }.toSet()
+        infos.forEach { it.delete() }
+        // capas de vídeo não são fotos do post
+        dir.listFiles().orEmpty().filter { it.nameWithoutExtension in videos }.forEach { it.delete() }
+        if (videos.isEmpty()) return
+
+        var error: Exception? = null
+        try {
+            runYtdlp(url, fmt, dir) // os itens que são foto falham aqui e são ignorados
+        } catch (e: Exception) {
+            DownloadService.checkCancelled()
+            error = e
+        }
+        val got = dir.listFiles().orEmpty().map { it.nameWithoutExtension }.toSet()
+        if (!got.containsAll(videos)) throw error ?: Exception("file not found")
+    }
+
     /** Se existir um `qjs` (QuickJS) empacotado como libqjs.so, o yt-dlp passa a usá-lo. */
     private fun quickJsPath(): String? =
         File(applicationInfo.nativeLibraryDir, "libqjs.so").takeIf { it.exists() }?.absolutePath
 
-    private fun runYtdlp(url: String, fmt: Int, dir: File, anyFormat: Boolean = false, ytClient: String? = null) {
+    private fun runYtdlp(url: String, fmt: Int, dir: File, anyFormat: Boolean = false, ytClient: String? = null, infoOnly: Boolean = false) {
         val req = YoutubeDLRequest(url).apply {
             if (ytClient != null) addOption("--extractor-args", "youtube:player_client=$ytClient")
             if (isYoutube(url)) quickJsPath()?.let { addOption("--js-runtimes", "quickjs:$it") }
@@ -672,7 +843,16 @@ class MainActivity : AppCompatActivity() {
                 "--replace-in-metadata", "title",
                 "^[\\s.\\u00b7\\u2022\\u2024-\\u2026\\u22ef\\u3002\\u200b-\\u200f\\u2060\\ufeff\\u3164\\u2800_-]+", ""
             ))
-            addOption("-o", dir.absolutePath + "/%(title|__semtitulo).80s.%(ext)s")
+            // no carrossel do Instagram, o número do item evita que um arquivo sobrescreva o outro
+            addOption("-o", dir.absolutePath + "/%(title|__semtitulo).70s%(playlist_index&_{:02d}|)s.%(ext)s")
+            if (isInstagram(url)) {
+                if (infoOnly) addCommands(listOf(
+                    // foto = "miniatura" do item; a ficha .info.json diz se ele é vídeo
+                    "--skip-download", "--ignore-no-formats-error", "--write-thumbnail", "--write-info-json",
+                    "-o", "pl_thumbnail:", "-o", "pl_infojson:"
+                ))
+                else addOption("--ignore-errors")
+            }
             addOption("--no-mtime")
             addOption("--no-playlist")
             if (!anyFormat) when (fmt) {
@@ -694,7 +874,12 @@ class MainActivity : AppCompatActivity() {
         var last = -1
         var lastEta = -1L
         DownloadService.checkCancelled()
-        YoutubeDL.getInstance().execute(req, "dl") { p, eta, _ ->
+        YoutubeDL.getInstance().execute(req, "dl") { p, eta, line ->
+            // carrossel: mostra "2/5" enquanto baixa
+            Regex("Downloading item (\\d+) of (\\d+)").find(line)?.let {
+                val item = "${it.groupValues[1]}/${it.groupValues[2]}"
+                status.post { status.text = getString(R.string.status_downloading) + " " + item }
+            }
             val v = p.toInt().coerceIn(0, 100)
             if (v != last || eta != lastEta) {
                 last = v
@@ -901,7 +1086,7 @@ class MainActivity : AppCompatActivity() {
         pendingSystemDelete = emptySet()
         if (res.resultCode == RESULT_OK) {
             removeFromHistory(pending)
-            Toast.makeText(this, R.string.del_done, Toast.LENGTH_SHORT).show()
+            showDeletedSnackbar(deletedBeforeSystem + pending.size)
         } else {
             Toast.makeText(
                 this, resources.getQuantityString(R.plurals.del_partial, pending.size, pending.size), Toast.LENGTH_LONG
@@ -1067,8 +1252,9 @@ class MainActivity : AppCompatActivity() {
             exitSelection()
             refreshHistory()
             if (r.failed.isEmpty()) {
-                Toast.makeText(this@MainActivity, R.string.del_done, Toast.LENGTH_SHORT).show()
+                showDeletedSnackbar(r.removed.size)
             } else {
+                deletedBeforeSystem = r.removed.size
                 askSystemToDelete(r.failed)
             }
         }
@@ -1088,6 +1274,53 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(
             this, resources.getQuantityString(R.plurals.del_partial, failed.size, failed.size), Toast.LENGTH_LONG
         ).show()
+    }
+
+    // aviso de exclusão (um só: um novo substitui o anterior) -------------
+    private var deletedBeforeSystem = 0
+    private var snackbar: TextView? = null
+    private val hideSnackbar = Runnable { dismissSnackbar() }
+
+    private fun showDeletedSnackbar(count: Int) {
+        if (count <= 0) return
+        val bar = snackbar ?: TextView(this).apply {
+            setTextColor(Palette.onSurface)
+            textSize = 14f
+            gravity = Gravity.CENTER_VERTICAL
+            minHeight = dp(48)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Palette.surfaceContainerHighest)
+                cornerRadius = dp(12).toFloat()
+            }
+            elevation = dp(6).toFloat()
+            val icon = getDrawable(R.drawable.ic_hist_trash)!!.mutate()
+            icon.setTint(Palette.onSurfaceVariant)
+            icon.setBounds(0, 0, dp(20), dp(20))
+            setCompoundDrawablesRelative(icon, null, null, null)
+            compoundDrawablePadding = dp(10)
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }.also { view ->
+            val navLp = nav.layoutParams as FrameLayout.LayoutParams
+            findViewById<ViewGroup>(R.id.root).addView(view, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
+                setMargins(dp(24), 0, dp(24), navLp.bottomMargin + nav.height + dp(16))
+            })
+            view.alpha = 0f
+            view.translationY = dp(12).toFloat()
+            snackbar = view
+        }
+        bar.text = resources.getQuantityString(R.plurals.deleted_downloads, count, count)
+        bar.animate().alpha(1f).translationY(0f).setDuration(180).start()
+        bar.removeCallbacks(hideSnackbar)
+        bar.postDelayed(hideSnackbar, 3000)
+    }
+
+    private fun dismissSnackbar() {
+        val bar = snackbar ?: return
+        snackbar = null
+        bar.removeCallbacks(hideSnackbar)
+        bar.animate().alpha(0f).setDuration(150)
+            .withEndAction { (bar.parent as? ViewGroup)?.removeView(bar) }.start()
     }
 
     private fun openHistoryItem(item: HItem) {
@@ -1122,7 +1355,7 @@ class MainActivity : AppCompatActivity() {
             glassCards += row.glass
             rowGlass += row.glass
             val thumb = FrameLayout(this).apply {
-                setBackgroundColor(0xff162426.toInt())
+                setBackgroundColor(Palette.surfaceContainerHigh)
                 outlineProvider = object : android.view.ViewOutlineProvider() {
                     override fun getOutline(v: View, outline: android.graphics.Outline) {
                         outline.setRoundRect(0, 0, v.width, v.height, dp(14).toFloat())
@@ -1137,18 +1370,32 @@ class MainActivity : AppCompatActivity() {
             val icon = TextView(this).apply {
                 text = if (item.mime.startsWith("video/")) "▶" else if (item.mime.startsWith("audio/")) "♫" else "▧"
                 gravity = Gravity.CENTER
-                textSize = 20f
-                setTextColor(Color.WHITE)
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 18f)
+                includeFontPadding = false
+                setTextColor(Palette.onSurface)
                 setShadowLayer(dp(3).toFloat(), 0f, 0f, Color.BLACK)
             }
+            thumb.addView(View(this).apply {
+                background = android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
+                    intArrayOf(0xB3000000.toInt(), 0)
+                )
+            }, FrameLayout.LayoutParams(-1, dp(28), Gravity.BOTTOM))
+            if (item.mime.startsWith("video/")) thumb.addView(View(this).apply {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(0x8C000000.toInt())
+                }
+            }, FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER))
             thumb.addView(icon, FrameLayout.LayoutParams(-1, -1))
             val time = TextView(this).apply {
-                textSize = 10f
-                setTextColor(Color.WHITE)
-                setPadding(dp(5), dp(1), dp(5), dp(1))
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 10f)
+                includeFontPadding = false
+                setTextColor(Palette.onSurface)
+                setPadding(dp(5), dp(2), dp(5), dp(2))
                 background = android.graphics.drawable.GradientDrawable().apply {
                     cornerRadius = dp(6).toFloat()
-                    setColor(0xB3000000.toInt())
+                    setColor(0x99000000.toInt())
                 }
                 visibility = View.GONE
             }
@@ -1173,12 +1420,12 @@ class MainActivity : AppCompatActivity() {
                 text = item.name.substringBeforeLast('.')
                 maxLines = 2
                 ellipsize = android.text.TextUtils.TruncateAt.END
-                setTextColor(Color.WHITE)
+                setTextColor(Palette.onSurface)
                 textSize = 15f
             })
             val info = TextView(this).apply {
                 textSize = 12f
-                setTextColor(0xffb9c4d4.toInt())
+                setTextColor(Palette.secondaryText)
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
             }
@@ -1204,14 +1451,18 @@ class MainActivity : AppCompatActivity() {
             val more = TextView(this).apply {
                 text = "⋮"
                 textSize = 22f
+                includeFontPadding = false
                 gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
+                setTextColor(Palette.onSurface)
                 contentDescription = getString(R.string.cd_more)
+                val ripple = android.util.TypedValue()
+                theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, ripple, true)
+                setBackgroundResource(ripple.resourceId)
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { showItemMenu(item, image) }
             }
-            row.addView(more, LinearLayout.LayoutParams(dp(44), dp(44)))
+            row.addView(more, LinearLayout.LayoutParams(dp(48), dp(48)))
             val params = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
             row.setOnClickListener {
                 if (selecting) toggleSelection(item)
@@ -1243,7 +1494,15 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        historyEmpty.setText(if (all.isEmpty()) R.string.history_empty else R.string.search_empty)
+        historyEmpty.text = if (all.isEmpty()) {
+            val title = getString(R.string.history_empty)
+            android.text.SpannableString(title + "\n" + getString(R.string.history_empty_sub)).apply {
+                setSpan(android.text.style.AbsoluteSizeSpan(16, true), 0, title.length, 0)
+                setSpan(android.text.style.ForegroundColorSpan(Palette.onSurface), 0, title.length, 0)
+                setSpan(android.text.style.TypefaceSpan("sans-serif-medium"), 0, title.length, 0)
+            }
+        } else getString(R.string.search_empty)
+        historyEmpty.setPadding(dp(32), 0, dp(32), 0)
         historyEmpty.visibility = if (historyItems.isEmpty()) View.VISIBLE else View.GONE
         findViewById<View>(R.id.historyPaste).visibility = if (all.isEmpty()) View.VISIBLE else View.GONE
         findViewById<View>(R.id.historySearch).visibility = if (all.isEmpty()) View.GONE else View.VISIBLE
@@ -1255,16 +1514,21 @@ class MainActivity : AppCompatActivity() {
     private fun setupFormat() {
         updateFormatPill()
         formatPill.setOnClickListener {
+            val video = preview.summary()
             GlassDialog.showChoice(
                 activity = this,
                 title = getString(R.string.nav_format),
-                subtitle = getString(R.string.format_this_video),
+                videoTitle = video?.first,
+                thumb = video?.second,
                 options = listOf(
                     getString(R.string.fmt_best), getString(R.string.fmt_720), getString(R.string.fmt_mp3)
                 ),
                 selected = currentFmt(),
                 checkLabel = getString(R.string.format_default),
-                confirmLabel = getString(R.string.btn_confirm)
+                confirmLabels = listOf(
+                    getString(R.string.use_mp4), getString(R.string.use_mp4_720), getString(R.string.use_mp3)
+                ),
+                closeLabel = getString(R.string.btn_cancel)
             ) { i, asDefault ->
                 if (asDefault) {
                     prefs.edit().putInt("fmt", i).apply()
@@ -1310,13 +1574,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun formatChip(item: HItem) = TextView(this).apply {
         text = extensionOf(item)
-        textSize = 11f
-        typeface = android.graphics.Typeface.DEFAULT_BOLD
-        setTextColor(0xff93d3df.toInt())
-        setPadding(dp(7), dp(1), dp(7), dp(1))
+        textSize = 12f
+        includeFontPadding = false
+        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        val audio = item.mime.startsWith("audio/")
+        setTextColor(getColor(if (audio) R.color.md_on_tertiary_container else R.color.md_on_primary_container))
+        setPadding(dp(7), dp(2), dp(7), dp(2))
         background = android.graphics.drawable.GradientDrawable().apply {
             cornerRadius = dp(8).toFloat()
-            setColor(0x2E93D3DF)
+            setColor(getColor(if (audio) R.color.md_tertiary_container else R.color.md_primary_container))
         }
     }
 
@@ -1426,7 +1692,10 @@ class MainActivity : AppCompatActivity() {
             override fun afterTextChanged(s: Editable?) = onUrlChanged()
         })
         pasteBtn.setOnClickListener {
-            if (urlInput.text.isNullOrBlank()) pasteFromClipboard() else urlInput.text.clear()
+            if (urlInput.text.isNullOrBlank()) {
+                pasteFromClipboard()
+                if (!urlInput.text.isNullOrBlank()) flashPasteIcon()
+            } else urlInput.text.clear()
         }
         // "Pronto." e afins só aparecem quando há algo a dizer
         howOpen = prefs.getBoolean("howOpen", true)
@@ -1465,6 +1734,7 @@ class MainActivity : AppCompatActivity() {
                 showingResult = false
                 status.text = ""
                 progress.progress = 0
+                progress.visibility = View.GONE
                 resultActions.visibility = View.GONE
             }
         }
@@ -1485,13 +1755,18 @@ class MainActivity : AppCompatActivity() {
 
     /** Baixar só fica ativo com o motor pronto, sem download em andamento e com algo no campo. */
     private fun updateButton() {
-        btn.isEnabled = ready && !downloading && !DownloadService.busy && isLink(extractUrl(urlInput.text.toString()))
+        val enable = ready && !downloading && !DownloadService.busy && isLink(extractUrl(urlInput.text.toString()))
+        if (enable && !btn.isEnabled) {
+            btn.alpha = 0.5f
+            btn.animate().alpha(1f).setDuration(220).start()
+        }
+        btn.isEnabled = enable
     }
 
     private fun setBtnBusy(busy: Boolean) {
         if (busy) {
-            btn.backgroundTintList = ColorStateList.valueOf(Color.argb(235, 166, 225, 233))
-            btn.setTextColor(Color.parseColor("#062429"))
+            btn.backgroundTintList = ColorStateList.valueOf(getColor(R.color.md_secondary_container))
+            btn.setTextColor(getColor(R.color.md_on_secondary_container))
         } else {
             btn.backgroundTintList = ContextCompat.getColorStateList(this, R.color.btn_download_tint)
             btn.setTextColor(ContextCompat.getColorStateList(this, R.color.btn_download_text))
@@ -1533,6 +1808,7 @@ class MainActivity : AppCompatActivity() {
         btn.isEnabled = false
         setBtnBusy(true)
         btn.setText(R.string.btn_downloading)
+        progress.visibility = View.VISIBLE
         lifecycleScope.launch {
             while (DownloadService.busy) {
                 progress.progress = DownloadService.percent
@@ -1577,6 +1853,10 @@ class MainActivity : AppCompatActivity() {
         if (userAction) prefs.edit().putBoolean("howOpen", open).apply()
         listOf(howTitle, howSub, howSteps, howChevron).forEach { it.visibility = if (open) View.VISIBLE else View.GONE }
         howCollapsed.visibility = if (open) View.GONE else View.VISIBLE
+        if (userAction && open) {
+            howChevron.rotation = 180f
+            howChevron.animate().rotation(0f).setDuration(220).start()
+        }
         if (userAction) {
             howCard.alpha = 0f
             howCard.animate().alpha(1f).setDuration(160).start()
@@ -1607,14 +1887,16 @@ class MainActivity : AppCompatActivity() {
     private fun updateEngine(manual: Boolean) {
         if (!ready) return
         if (manual) {
-            settingsStatus.setText(R.string.settings_updating)
-            updateBtn.isEnabled = false
+            settingsStatus.text = ""
+            (updateBtn as com.google.android.material.button.MaterialButton).setBusy(true, R.string.settings_updating)
         }
         lifecycleScope.launch {
             val err = withContext(Dispatchers.IO) { updateNow() }
             if (manual) {
                 settingsStatus.text = if (err == null) getString(R.string.settings_updated) else getString(R.string.settings_update_failed, err)
-                updateBtn.isEnabled = true
+                val button = updateBtn as com.google.android.material.button.MaterialButton
+                button.setBusy(false)
+                if (err == null) button.flash(R.string.btn_done)
             }
             if (current == 2) refreshVersion()
         }
